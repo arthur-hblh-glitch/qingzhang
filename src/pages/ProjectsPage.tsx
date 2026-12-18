@@ -139,7 +139,7 @@ export function ProjectsPage({ onSwitchToLedger }: ProjectsPageProps) {
       <div className="pb-28">
         {/* Hero */}
         <div
-          className="pt-safe px-4 pt-3 pb-6 rounded-b-[28px] text-white shadow-md"
+          className="pt-safe-hero px-4 pb-6 rounded-b-[28px] text-white shadow-md"
           style={{
             background: `linear-gradient(135deg, ${activeProject.color} 0%, ${activeProject.color}DD 100%)`,
           }}
@@ -405,7 +405,7 @@ export function ProjectsPage({ onSwitchToLedger }: ProjectsPageProps) {
   // Overview: list of project books
   return (
     <div className="pb-24">
-      <div className="hero-gradient pt-safe px-4 pt-3 pb-5 rounded-b-[28px] text-white shadow-md shadow-teal-900/10">
+      <div className="hero-gradient pt-safe-hero px-4 pb-5 rounded-b-[28px] text-white shadow-md shadow-teal-900/10">
         {/* Top Daily / Projects switch */}
         <div className="flex items-center justify-between gap-2">
           <div className="inline-flex bg-black/18 p-0.5 rounded-full">

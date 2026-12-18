@@ -73,7 +73,7 @@ export function StatsPage({ month, onMonthChange, onEdit, onShare }: StatsPagePr
   return (
     <div className="pb-24 pt-safe">
       {/* Header */}
-      <div className="px-4 pt-3 pb-2 flex items-center justify-between">
+      <div className="px-4 pt-1 pb-2 flex items-center justify-between">
         <h1 className="text-xl font-bold text-gray-900">统计</h1>
         <div className="flex items-center gap-2">
           <MonthPicker month={month} onChange={onMonthChange} variant="dark" />

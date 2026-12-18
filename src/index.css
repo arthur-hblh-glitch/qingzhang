@@ -71,11 +71,25 @@
 }
 
 .pt-safe {
-  padding-top: var(--safe-top);
+  padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
+}
+
+.pt-safe-hero {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 16px);
+}
+
+@media (display-mode: standalone) {
+  .pt-safe {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 34px);
+  }
+
+  .pt-safe-hero {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 38px);
+  }
 }
 
 .pb-safe {
-  padding-bottom: var(--safe-bottom);
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 6px);
 }
 
 @keyframes sheet-up {

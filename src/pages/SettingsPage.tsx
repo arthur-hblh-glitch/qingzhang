@@ -140,7 +140,7 @@ export function SettingsPage({
 
   return (
     <div className="pb-24 pt-safe">
-      <div className="px-4 pt-3 pb-2">
+      <div className="px-4 pt-1 pb-2">
         <h1 className="text-xl font-bold text-gray-900">我的</h1>
       </div>
 
