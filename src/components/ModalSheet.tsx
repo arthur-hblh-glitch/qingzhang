@@ -6,6 +6,7 @@ interface ModalSheetProps {
   onClose: () => void;
   title?: string;
   headerRight?: ReactNode;
+  footer?: ReactNode;
   children: ReactNode;
   maxHeightClass?: string;
   noPadding?: boolean;
@@ -16,6 +17,7 @@ export function ModalSheet({
   onClose,
   title,
   headerRight,
+  footer,
   children,
   maxHeightClass = 'max-h-[90dvh]',
   noPadding = false,
@@ -67,7 +69,10 @@ export function ModalSheet({
             </div>
           </div>
         )}
-        <div className={`overflow-y-auto flex-1 ${noPadding ? '' : 'px-5 py-4'}`}>{children}</div>
+        <div className={`overflow-y-auto flex-1 min-h-0 ${noPadding ? '' : 'px-5 py-4'}`}>{children}</div>
+        {footer && (
+          <div className="shrink-0 border-t border-gray-100 bg-white px-5 py-3">{footer}</div>
+        )}
       </div>
     </div>
   );

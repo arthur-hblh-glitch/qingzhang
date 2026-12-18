@@ -198,16 +198,34 @@ export function ProjectItemModal({
       title={editing ? '编辑花费' : '添加花费'}
       maxHeightClass="max-h-[92dvh]"
       headerRight={
-        editing ? (
+        <div className="flex items-center gap-1.5">
+          {editing && (
+            <button
+              type="button"
+              onClick={() => void handleDelete()}
+              aria-label="删除"
+              className="w-8 h-8 rounded-full bg-rose-50 text-rose-500 flex items-center justify-center active:bg-rose-100 cursor-pointer"
+            >
+              <Trash2 size={16} />
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => void handleDelete()}
-            aria-label="删除"
-            className="w-8 h-8 rounded-full bg-rose-50 text-rose-500 flex items-center justify-center active:bg-rose-100 cursor-pointer"
+            onClick={() => void handleSave()}
+            className="px-3.5 py-1.5 rounded-full hero-gradient text-white text-xs font-semibold shadow-xs active:opacity-90 cursor-pointer"
           >
-            <Trash2 size={16} />
+            保存
           </button>
-        ) : null
+        </div>
+      }
+      footer={
+        <button
+          type="button"
+          onClick={() => void handleSave()}
+          className="w-full py-3 rounded-xl hero-gradient text-white text-sm font-semibold active:opacity-90 cursor-pointer"
+        >
+          {editing ? '保存修改' : '保存花费'}
+        </button>
       }
     >
       <div className="space-y-4">
@@ -508,14 +526,6 @@ export function ProjectItemModal({
             </div>
           )}
         </div>
-
-        <button
-          type="button"
-          onClick={() => void handleSave()}
-          className="w-full py-3 rounded-xl hero-gradient text-white text-sm font-semibold active:opacity-90 cursor-pointer"
-        >
-          {editing ? '保存修改' : '保存花费'}
-        </button>
       </div>
     </ModalSheet>
   );

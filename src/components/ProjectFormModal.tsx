@@ -128,16 +128,34 @@ export function ProjectFormModal({
       onClose={onClose}
       title={editing ? '编辑专项账本' : '新建专项账本'}
       headerRight={
-        editing ? (
+        <div className="flex items-center gap-1.5">
+          {editing && (
+            <button
+              type="button"
+              onClick={() => void handleDelete()}
+              aria-label="删除专项"
+              className="w-8 h-8 rounded-full bg-rose-50 text-rose-500 flex items-center justify-center active:bg-rose-100 cursor-pointer"
+            >
+              <Trash2 size={16} />
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => void handleDelete()}
-            aria-label="删除专项"
-            className="w-8 h-8 rounded-full bg-rose-50 text-rose-500 flex items-center justify-center active:bg-rose-100 cursor-pointer"
+            onClick={() => void handleSave()}
+            className="px-3.5 py-1.5 rounded-full hero-gradient text-white text-xs font-semibold shadow-xs active:opacity-90 cursor-pointer"
           >
-            <Trash2 size={16} />
+            {editing ? '保存' : '创建'}
           </button>
-        ) : null
+        </div>
+      }
+      footer={
+        <button
+          type="button"
+          onClick={() => void handleSave()}
+          className="w-full py-3 rounded-xl hero-gradient text-white text-sm font-semibold active:opacity-90 cursor-pointer"
+        >
+          {editing ? '保存修改' : '立即创建'}
+        </button>
       }
     >
       <div className="space-y-4">
@@ -266,14 +284,6 @@ export function ProjectFormModal({
             className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs outline-none focus:border-teal-500 focus:bg-white"
           />
         </div>
-
-        <button
-          type="button"
-          onClick={() => void handleSave()}
-          className="w-full py-3 rounded-xl hero-gradient text-white text-sm font-semibold active:opacity-90 cursor-pointer"
-        >
-          {editing ? '保存修改' : '立即创建'}
-        </button>
       </div>
     </ModalSheet>
   );
