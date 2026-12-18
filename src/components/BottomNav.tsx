@@ -20,7 +20,7 @@ const RIGHT_TABS: Array<{ key: TabKey; label: string; icon: typeof Wallet }> = [
 export function BottomNav({ activeTab, onSelect, onAdd }: BottomNavProps) {
   const renderTab = (tab: { key: TabKey; label: string; icon: typeof ReceiptText }) => {
     const Icon = tab.icon;
-    const isActive = activeTab === tab.key;
+    const isActive = activeTab === tab.key || (tab.key === 'ledger' && activeTab === 'projects');
     return (
       <button
         key={tab.key}

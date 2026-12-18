@@ -104,12 +104,55 @@ export interface AppSettings {
   cloudSync: CloudSyncConfig;
 }
 
+export type ProjectItemStatus = 'paid' | 'deposit' | 'pending';
+
+export type ProjectTemplateKey = 'renovation' | 'travel' | 'wedding' | 'moving' | 'custom';
+
+export interface ProjectItem {
+  id: string;
+  name: string;
+  stage: string;
+  quantity?: number;
+  unit?: string;
+  /** Optional unit price in integer cents. */
+  unitPriceCents?: number;
+  /** Total item amount in integer cents. */
+  amountCents: number;
+  /** Paid portion in integer cents (used when status === 'deposit'). */
+  paidCents?: number;
+  status: ProjectItemStatus;
+  vendor?: string;
+  /** YYYY-MM-DD */
+  date: string;
+  note: string;
+  /** Linked transaction ID in main ledger when synced. */
+  linkedTransactionId?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface ProjectBook {
+  id: string;
+  name: string;
+  templateKey: ProjectTemplateKey;
+  icon: string;
+  color: string;
+  /** Total project budget in integer cents (0 = unset). */
+  budgetCents: number;
+  stages: string[];
+  note?: string;
+  items: ProjectItem[];
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface LedgerData {
   categories: Category[];
   accounts: Account[];
   transactions: Transaction[];
   templates: TransactionTemplate[];
   recurringRules: RecurringRule[];
+  projects: ProjectBook[];
   budget: BudgetSettings;
   settings: AppSettings;
 }
@@ -153,7 +196,7 @@ export interface SharedPayload {
   transactions: SharedTransaction[];
 }
 
-export type TabKey = 'ledger' | 'stats' | 'assets' | 'settings';
+export type TabKey = 'ledger' | 'projects' | 'stats' | 'assets' | 'settings';
 
 export interface QuickAddPrefill {
   type?: TransactionType;

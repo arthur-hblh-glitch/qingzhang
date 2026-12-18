@@ -5,6 +5,7 @@ import {
   Database,
   Download,
   FileSpreadsheet,
+  FolderKanban,
   Repeat,
   Share,
   Share2,
@@ -29,16 +30,23 @@ import { formatDateTime, getTodayString } from '../utils/format';
 interface SettingsPageProps {
   onOpenCategories: () => void;
   onOpenRecurring: () => void;
+  onOpenProjects: () => void;
   onOpenShare: () => void;
 }
 
-export function SettingsPage({ onOpenCategories, onOpenRecurring, onOpenShare }: SettingsPageProps) {
+export function SettingsPage({
+  onOpenCategories,
+  onOpenRecurring,
+  onOpenProjects,
+  onOpenShare,
+}: SettingsPageProps) {
   const {
     categories,
     accounts,
     transactions,
     templates,
     recurringRules,
+    projects,
     budget,
     settings,
     markBackedUp,
@@ -70,6 +78,7 @@ export function SettingsPage({ onOpenCategories, onOpenRecurring, onOpenShare }:
       transactions,
       templates,
       recurringRules,
+      projects,
       budget,
       settings,
     });
@@ -177,6 +186,13 @@ export function SettingsPage({ onOpenCategories, onOpenRecurring, onOpenShare }:
 
         {/* Group 1: Ledger tools */}
         <div className="ios-card divide-y divide-gray-100 overflow-hidden">
+          <MenuItem
+            icon={<FolderKanban size={18} className="text-amber-600" />}
+            bg="bg-amber-50"
+            title="专项账本 / 装修清单"
+            subtitle={projects.length > 0 ? `共 ${projects.length} 个专项账本` : '装修、旅行、搬家等独立清单'}
+            onClick={onOpenProjects}
+          />
           <MenuItem
             icon={<Tags size={18} className="text-orange-500" />}
             bg="bg-orange-50"

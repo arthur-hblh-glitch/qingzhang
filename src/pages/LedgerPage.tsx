@@ -31,6 +31,7 @@ interface LedgerPageProps {
   onEdit: (tx: Transaction) => void;
   onShare: () => void;
   onOpenBudget: () => void;
+  onOpenProjects: () => void;
 }
 
 export function LedgerPage({
@@ -40,6 +41,7 @@ export function LedgerPage({
   onEdit,
   onShare,
   onOpenBudget,
+  onOpenProjects,
 }: LedgerPageProps) {
   const {
     transactions,
@@ -94,9 +96,26 @@ export function LedgerPage({
     <div className="pb-24">
       {/* Top gradient hero */}
       <div className="hero-gradient pt-safe px-4 pt-3 pb-6 rounded-b-[28px] text-white shadow-md shadow-teal-900/10">
+        <div className="flex items-center justify-between gap-2 mb-2.5">
+          <div className="inline-flex bg-black/18 p-0.5 rounded-full">
+            <button
+              type="button"
+              className="px-3 py-1 rounded-full text-xs font-semibold bg-white text-teal-800 shadow-xs cursor-pointer"
+            >
+              日常账单
+            </button>
+            <button
+              type="button"
+              onClick={onOpenProjects}
+              className="px-3 py-1 rounded-full text-xs font-semibold text-white/85 active:text-white cursor-pointer"
+            >
+              专项账本
+            </button>
+          </div>
+          <span className="text-sm font-bold tracking-tight text-white/95">轻账</span>
+        </div>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="text-lg font-bold tracking-tight">轻账</span>
             <MonthPicker month={month} onChange={onMonthChange} variant="light" />
           </div>
           <div className="flex items-center gap-1.5">

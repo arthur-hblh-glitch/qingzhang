@@ -21,6 +21,8 @@ import type {
   BudgetSettings,
   Category,
   LedgerData,
+  ProjectBook,
+  ProjectItem,
   RecurringRule,
   Transaction,
   TransactionTemplate,
@@ -32,7 +34,8 @@ import {
   parseSnapshotJson,
   type CsvSource,
 } from '../utils/exportImport';
-import { createId, getTodayString } from '../utils/format';
+import { createId, getNowTimeString, getTodayString } from '../utils/format';
+import { createSampleRenovationProject, formatQuantitySpec, getItemPaidCents } from '../utils/projects';
 import { processDueRecurringRules } from '../utils/recurring';
 
 export interface ToastMessage {
@@ -61,6 +64,17 @@ interface LedgerContextValue extends LedgerData {
   saveRecurringRule: (rule: Omit<RecurringRule, 'id'> & { id?: string }) => Promise<void>;
   deleteRecurringRule: (id: string) => Promise<void>;
   toggleRecurringRule: (id: string) => Promise<void>;
+  saveProject: (
+    project: Omit<ProjectBook, 'id' | 'items' | 'createdAt' | 'updatedAt'> & { id?: string },
+  ) => Promise<ProjectBook>;
+  deleteProject: (id: string) => Promise<void>;
+  saveProjectItem: (
+    projectId: string,
+    input: Omit<ProjectItem, 'id' | 'createdAt' | 'updatedAt'> & { id?: string; createdAt?: number },
+    syncOptions?: { enabled: boolean; accountId: string; categoryId: string },
+  ) => Promise<void>;
+  deleteProjectItem: (projectId: string, itemId: string, removeLinkedTx?: boolean) => Promise<void>;
+  loadSampleProject: () => Promise<ProjectBook>;
   updateBudget: (budget: BudgetSettings) => Promise<void>;
   updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
   toggleHideAmounts: () => Promise<void>;
@@ -82,6 +96,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
     transactions: [],
     templates: [],
     recurringRules: [],
+    projects: [],
     budget: DEFAULT_BUDGET,
     settings: DEFAULT_SETTINGS,
   });
@@ -302,6 +317,156 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
     await localStorageAdapter.saveRecurringRules(nextList);
   }, []);
 
+  const saveProject = useCallback(
+    async (
+      input: Omit<ProjectBook, 'id' | 'items' | 'createdAt' | 'updatedAt'> & { id?: string },
+    ): Promise<ProjectBook> => {
+      const now = Date.now();
+      const existing = input.id ? data.projects.find((p) => p.id === input.id) : undefined;
+      const saved: ProjectBook = existing
+        ? { ...existing, ...input, updatedAt: now }
+        : {
+            ...input,
+            id: createId('proj'),
+            items: [],
+            createdAt: now,
+            updatedAt: now,
+          };
+      const nextList = existing
+        ? data.projects.map((p) => (p.id === saved.id ? saved : p))
+        : [saved, ...data.projects];
+      await localStorageAdapter.saveProjects(nextList);
+      setData((prev) => ({ ...prev, projects: nextList }));
+      return saved;
+    },
+    [data.projects],
+  );
+
+  const deleteProject = useCallback(
+    async (id: string) => {
+      const nextList = data.projects.filter((p) => p.id !== id);
+      await localStorageAdapter.saveProjects(nextList);
+      setData((prev) => ({ ...prev, projects: nextList }));
+    },
+    [data.projects],
+  );
+
+  const saveProjectItem = useCallback(
+    async (
+      projectId: string,
+      input: Omit<ProjectItem, 'id' | 'createdAt' | 'updatedAt'> & { id?: string; createdAt?: number },
+      syncOptions?: { enabled: boolean; accountId: string; categoryId: string },
+    ) => {
+      const now = Date.now();
+      const project = data.projects.find((p) => p.id === projectId);
+      if (!project) return;
+
+      const existingItem = input.id ? project.items.find((i) => i.id === input.id) : undefined;
+      let linkedTransactionId = input.linkedTransactionId ?? existingItem?.linkedTransactionId;
+      const syncPaidCents = getItemPaidCents(input as ProjectItem);
+
+      if (syncOptions) {
+        if (syncOptions.enabled && syncPaidCents > 0 && syncOptions.accountId) {
+          const spec = formatQuantitySpec(input as ProjectItem, data.settings.currencySymbol);
+          const noteParts = [`[${project.name}] ${input.name}`, spec, input.vendor, input.note].filter(Boolean);
+          const txId = linkedTransactionId ?? createId('tx');
+          const tx: Transaction = {
+            id: txId,
+            type: 'expense',
+            amountCents: syncPaidCents,
+            categoryId: syncOptions.categoryId || 'cat-home',
+            accountId: syncOptions.accountId,
+            date: input.date,
+            time: getNowTimeString(),
+            note: noteParts.join(' · ').slice(0, 80),
+            createdAt: now,
+            updatedAt: now,
+          };
+          await localStorageAdapter.saveTransaction(tx);
+          linkedTransactionId = txId;
+          setData((prev) => {
+            const exists = prev.transactions.some((t) => t.id === txId);
+            return {
+              ...prev,
+              transactions: exists
+                ? prev.transactions.map((t) => (t.id === txId ? { ...tx, createdAt: t.createdAt, time: t.time } : t))
+                : [tx, ...prev.transactions],
+            };
+          });
+        } else if (!syncOptions.enabled && linkedTransactionId) {
+          const toRemove = linkedTransactionId;
+          linkedTransactionId = undefined;
+          await localStorageAdapter.deleteTransaction(toRemove);
+          setData((prev) => ({
+            ...prev,
+            transactions: prev.transactions.filter((t) => t.id !== toRemove),
+          }));
+        }
+      }
+
+      const item: ProjectItem = {
+        ...input,
+        id: input.id ?? createId('pi'),
+        linkedTransactionId,
+        createdAt: input.createdAt ?? existingItem?.createdAt ?? now,
+        updatedAt: now,
+      };
+
+      const nextStages = project.stages.includes(item.stage)
+        ? project.stages
+        : [...project.stages, item.stage];
+
+      const nextList = data.projects.map((p) => {
+        if (p.id !== projectId) return p;
+        const exists = p.items.some((i) => i.id === item.id);
+        return {
+          ...p,
+          stages: nextStages,
+          items: exists ? p.items.map((i) => (i.id === item.id ? item : i)) : [item, ...p.items],
+          updatedAt: now,
+        };
+      });
+
+      await localStorageAdapter.saveProjects(nextList);
+      setData((prev) => ({ ...prev, projects: nextList }));
+    },
+    [data.projects, data.settings.currencySymbol],
+  );
+
+  const deleteProjectItem = useCallback(
+    async (projectId: string, itemId: string, removeLinkedTx = false) => {
+      const project = data.projects.find((p) => p.id === projectId);
+      const target = project?.items.find((i) => i.id === itemId);
+      if (removeLinkedTx && target?.linkedTransactionId) {
+        await localStorageAdapter.deleteTransaction(target.linkedTransactionId);
+      }
+      const nextList = data.projects.map((p) =>
+        p.id === projectId
+          ? { ...p, items: p.items.filter((i) => i.id !== itemId), updatedAt: Date.now() }
+          : p,
+      );
+      await localStorageAdapter.saveProjects(nextList);
+      setData((prev) => ({
+        ...prev,
+        projects: nextList,
+        transactions:
+          removeLinkedTx && target?.linkedTransactionId
+            ? prev.transactions.filter((t) => t.id !== target.linkedTransactionId)
+            : prev.transactions,
+      }));
+    },
+    [data.projects],
+  );
+
+  const loadSampleProject = useCallback(async (): Promise<ProjectBook> => {
+    const sample = createSampleRenovationProject();
+    const nextList = [sample, ...data.projects];
+    await localStorageAdapter.saveProjects(nextList);
+    setData((prev) => ({ ...prev, projects: nextList }));
+    showToast('已创建装修花费示例账本', 'success');
+    return sample;
+  }, [data.projects, showToast]);
+
   const updateBudget = useCallback(async (budget: BudgetSettings) => {
     await localStorageAdapter.saveBudget(budget);
     setData((prev) => ({ ...prev, budget }));
@@ -341,6 +506,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       transactions: snapshot.transactions,
       templates: snapshot.templates,
       recurringRules: snapshot.recurringRules,
+      projects: snapshot.projects,
       budget: snapshot.budget,
       settings: snapshot.settings,
     };
@@ -402,6 +568,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       transactions: [],
       templates: [],
       recurringRules: [],
+      projects: [],
       budget: DEFAULT_BUDGET,
       settings: DEFAULT_SETTINGS,
     };
@@ -430,6 +597,11 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       saveRecurringRule,
       deleteRecurringRule,
       toggleRecurringRule,
+      saveProject,
+      deleteProject,
+      saveProjectItem,
+      deleteProjectItem,
+      loadSampleProject,
       updateBudget,
       updateSettings,
       toggleHideAmounts,
@@ -458,6 +630,11 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       saveRecurringRule,
       deleteRecurringRule,
       toggleRecurringRule,
+      saveProject,
+      deleteProject,
+      saveProjectItem,
+      deleteProjectItem,
+      loadSampleProject,
       updateBudget,
       updateSettings,
       toggleHideAmounts,

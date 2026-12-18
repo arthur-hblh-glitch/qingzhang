@@ -5,6 +5,7 @@ import type {
   Category,
   LedgerData,
   LedgerSnapshot,
+  ProjectBook,
   RecurringRule,
   Transaction,
   TransactionTemplate,
@@ -26,6 +27,7 @@ export interface StorageAdapter {
   deleteAccount(id: string): Promise<void>;
   saveTemplates(templates: TransactionTemplate[]): Promise<void>;
   saveRecurringRules(rules: RecurringRule[]): Promise<void>;
+  saveProjects(projects: ProjectBook[]): Promise<void>;
   saveBudget(budget: BudgetSettings): Promise<void>;
   saveSettings(settings: AppSettings): Promise<void>;
   replaceAll(data: LedgerData): Promise<void>;

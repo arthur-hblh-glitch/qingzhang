@@ -19,6 +19,7 @@ export function createSnapshot(data: LedgerData): LedgerSnapshot {
     transactions: data.transactions,
     templates: data.templates,
     recurringRules: data.recurringRules,
+    projects: data.projects,
     budget: data.budget,
     settings: data.settings,
   };
@@ -53,6 +54,7 @@ export function parseSnapshotJson(raw: string): LedgerSnapshot {
     transactions: obj.transactions,
     templates: Array.isArray(obj.templates) ? obj.templates : [],
     recurringRules: Array.isArray(obj.recurringRules) ? obj.recurringRules : [],
+    projects: Array.isArray(obj.projects) ? obj.projects : [],
     budget: {
       ...DEFAULT_BUDGET,
       ...(obj.budget ?? {}),

@@ -15,6 +15,13 @@ import {
   serializeSnapshot,
 } from '../exportImport';
 import { evaluateKeypadExpression, formatMoney } from '../format';
+import {
+  buildProjectShareText,
+  computeProjectSummary,
+  createSampleRenovationProject,
+  exportProjectToCsv,
+  formatQuantitySpec,
+} from '../projects';
 import { processDueRecurringRules } from '../recurring';
 import {
   buildSharedPayload,
@@ -144,6 +151,7 @@ describe('JSON and CSV import/export', () => {
       transactions: sampleTxs,
       templates: [],
       recurringRules: [],
+      projects: [],
       budget: DEFAULT_BUDGET,
       settings: DEFAULT_SETTINGS,
     });
@@ -250,6 +258,31 @@ describe('recurring rules & iOS shortcut hash', () => {
       note: '咖啡',
     });
     expect(extractQuickAddFromHash('#other')).toBeNull();
+  });
+});
+
+describe('project books (renovation & special budgets)', () => {
+  it('computes totals, paid, deposit pending, and stage breakdown accurately', () => {
+    const proj = createSampleRenovationProject();
+    const summary = computeProjectSummary(proj);
+    // 931000 (paid) + 1020000 (paid) + 2800000 (deposit, paid 800000) + 276000 (pending)
+    expect(summary.totalCents).toBe(5027000);
+    expect(summary.paidCents).toBe(2751000);
+    expect(summary.pendingCents).toBe(2276000);
+    expect(summary.itemCount).toBe(4);
+    expect(summary.remainingBudgetCents).toBe(15000000 - 5027000);
+
+    const tile = proj.items.find((i) => i.name.includes('地砖'))!;
+    expect(formatQuantitySpec(tile)).toBe('120片 × ¥85.00');
+
+    const csv = exportProjectToCsv(proj);
+    expect(csv.startsWith('\uFEFF')).toBe(true);
+    expect(csv).toContain('120');
+    expect(csv).toContain('东鹏瓷砖');
+
+    const text = buildProjectShareText(proj);
+    expect(text).toContain('新房装修（示例）');
+    expect(text).toContain('120片 × ¥85.00');
   });
 });
 

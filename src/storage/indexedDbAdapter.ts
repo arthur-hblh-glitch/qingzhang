@@ -11,6 +11,7 @@ import type {
   BudgetSettings,
   Category,
   LedgerData,
+  ProjectBook,
   RecurringRule,
   Transaction,
   TransactionTemplate,
@@ -43,6 +44,7 @@ const META_BUDGET = 'budget';
 const META_SETTINGS = 'settings';
 const META_TEMPLATES = 'templates';
 const META_RECURRING = 'recurringRules';
+const META_PROJECTS = 'projects';
 const META_INITIALIZED = 'initialized';
 
 export class IndexedDBAdapter implements StorageAdapter {
@@ -94,6 +96,7 @@ export class IndexedDBAdapter implements StorageAdapter {
         transactions: [],
         templates: [],
         recurringRules: [],
+        projects: [],
         budget: DEFAULT_BUDGET,
         settings: DEFAULT_SETTINGS,
       };
@@ -101,7 +104,7 @@ export class IndexedDBAdapter implements StorageAdapter {
       return initial;
     }
 
-    const [categories, accounts, transactions, budgetRaw, settingsRaw, templatesRaw, recurringRaw] =
+    const [categories, accounts, transactions, budgetRaw, settingsRaw, templatesRaw, recurringRaw, projectsRaw] =
       await Promise.all([
         db.getAll('categories'),
         db.getAll('accounts'),
@@ -110,6 +113,7 @@ export class IndexedDBAdapter implements StorageAdapter {
         db.get('meta', META_SETTINGS),
         db.get('meta', META_TEMPLATES),
         db.get('meta', META_RECURRING),
+        db.get('meta', META_PROJECTS),
       ]);
 
     return {
@@ -118,6 +122,7 @@ export class IndexedDBAdapter implements StorageAdapter {
       transactions,
       templates: Array.isArray(templatesRaw) ? (templatesRaw as TransactionTemplate[]) : [],
       recurringRules: Array.isArray(recurringRaw) ? (recurringRaw as RecurringRule[]) : [],
+      projects: Array.isArray(projectsRaw) ? (projectsRaw as ProjectBook[]) : [],
       budget: {
         ...DEFAULT_BUDGET,
         ...((budgetRaw as Partial<BudgetSettings> | undefined) ?? {}),
@@ -183,6 +188,11 @@ export class IndexedDBAdapter implements StorageAdapter {
     await db.put('meta', rules, META_RECURRING);
   }
 
+  async saveProjects(projects: ProjectBook[]): Promise<void> {
+    const db = await this.getDb();
+    await db.put('meta', projects, META_PROJECTS);
+  }
+
   async saveBudget(budget: BudgetSettings): Promise<void> {
     const db = await this.getDb();
     await db.put('meta', budget, META_BUDGET);
@@ -208,6 +218,7 @@ export class IndexedDBAdapter implements StorageAdapter {
     trx.objectStore('meta').put(data.settings, META_SETTINGS);
     trx.objectStore('meta').put(data.templates ?? [], META_TEMPLATES);
     trx.objectStore('meta').put(data.recurringRules ?? [], META_RECURRING);
+    trx.objectStore('meta').put(data.projects ?? [], META_PROJECTS);
     trx.objectStore('meta').put(true, META_INITIALIZED);
     await trx.done;
   }

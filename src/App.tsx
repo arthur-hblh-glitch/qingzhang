@@ -8,6 +8,7 @@ import { Toast } from './components/Toast';
 import { LedgerProvider, useLedger } from './context/LedgerContext';
 import { AssetsPage } from './pages/AssetsPage';
 import { LedgerPage } from './pages/LedgerPage';
+import { ProjectsPage } from './pages/ProjectsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SharedLedgerView } from './pages/SharedLedgerView';
 import { StatsPage } from './pages/StatsPage';
@@ -103,7 +104,11 @@ function AppContent() {
                   setActiveTab('assets');
                   setBudgetModalOpen(true);
                 }}
+                onOpenProjects={() => setActiveTab('projects')}
               />
+            )}
+            {activeTab === 'projects' && (
+              <ProjectsPage onSwitchToLedger={() => setActiveTab('ledger')} />
             )}
             {activeTab === 'stats' && (
               <StatsPage
@@ -125,6 +130,7 @@ function AppContent() {
               <SettingsPage
                 onOpenCategories={() => setCategoryModalOpen(true)}
                 onOpenRecurring={() => setRecurringModalOpen(true)}
+                onOpenProjects={() => setActiveTab('projects')}
                 onOpenShare={() => setShareOpen(true)}
               />
             )}
