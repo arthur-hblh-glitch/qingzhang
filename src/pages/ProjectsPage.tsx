@@ -15,22 +15,24 @@ import {
 import { useMemo, useState } from 'react';
 import { ProjectFormModal } from '../components/ProjectFormModal';
 import { ProjectItemModal } from '../components/ProjectItemModal';
+import { ProjectShareModal } from '../components/ProjectShareModal';
 import { useLedger } from '../context/LedgerContext';
 import type { ProjectBook, ProjectItem, ProjectItemStatus, ProjectTemplateKey } from '../types/ledger';
 import { triggerFileDownload } from '../utils/exportImport';
 import { formatMoney, getTodayString } from '../utils/format';
 import { IconBadge } from '../utils/icons';
 import {
-  buildProjectShareText,
   computeProjectSummary,
   exportProjectToCsv,
   formatQuantitySpec,
   getItemPendingCents,
   STATUS_LABELS,
 } from '../utils/projects';
+import type { SharedProjectPayload } from '../utils/projectShare';
 
 interface ProjectsPageProps {
   onSwitchToLedger: () => void;
+  onPreviewSharedProject?: (payload: SharedProjectPayload) => void;
 }
 
 const STATUS_BADGE_CLASS: Record<ProjectItemStatus, string> = {
@@ -39,13 +41,14 @@ const STATUS_BADGE_CLASS: Record<ProjectItemStatus, string> = {
   pending: 'bg-rose-50 text-rose-600',
 };
 
-export function ProjectsPage({ onSwitchToLedger }: ProjectsPageProps) {
+export function ProjectsPage({ onSwitchToLedger, onPreviewSharedProject }: ProjectsPageProps) {
   const { projects, settings, loadSampleProject, showToast } = useLedger();
 
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [projectFormOpen, setProjectFormOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<ProjectBook | null>(null);
   const [initialTemplate, setInitialTemplate] = useState<ProjectTemplateKey>('renovation');
+  const [shareModalOpen, setShareModalOpen] = useState(false);
 
   const [itemModalOpen, setItemModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<ProjectItem | null>(null);
@@ -98,32 +101,6 @@ export function ProjectsPage({ onSwitchToLedger }: ProjectsPageProps) {
     setProjectFormOpen(true);
   };
 
-  const handleShareProject = async (proj: ProjectBook) => {
-    const text = buildProjectShareText(proj, c);
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: `${proj.name} · 专项花费`, text });
-        return;
-      } catch {
-        // User cancelled or unsupported
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(text);
-      showToast('已复制专项花费清单，可直接发微信', 'success');
-    } catch {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-      showToast('已复制专项花费清单', 'success');
-    }
-  };
-
   const handleExportCsv = (proj: ProjectBook) => {
     const csv = exportProjectToCsv(proj);
     triggerFileDownload(csv, `${proj.name}-花费清单-${getTodayString()}.csv`, 'text/csv;charset=utf-8');
@@ -169,7 +146,7 @@ export function ProjectsPage({ onSwitchToLedger }: ProjectsPageProps) {
               </button>
               <button
                 type="button"
-                onClick={() => void handleShareProject(activeProject)}
+                onClick={() => setShareModalOpen(true)}
                 aria-label="分享清单"
                 className="w-9 h-9 rounded-full bg-black/15 flex items-center justify-center active:bg-black/25 cursor-pointer"
               >
@@ -397,6 +374,13 @@ export function ProjectsPage({ onSwitchToLedger }: ProjectsPageProps) {
           editing={editingProject}
           initialTemplate={initialTemplate}
           onDeleted={() => setActiveProjectId(null)}
+        />
+
+        <ProjectShareModal
+          open={shareModalOpen}
+          onClose={() => setShareModalOpen(false)}
+          project={activeProject}
+          onPreviewShared={onPreviewSharedProject}
         />
       </div>
     );

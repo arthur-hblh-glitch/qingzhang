@@ -38,7 +38,7 @@ interface LedgerDBSchema extends DBSchema {
   };
 }
 
-const DB_NAME = 'qingzhang-ledger-db';
+const DEFAULT_DB_NAME = 'qingzhang-ledger-db';
 const DB_VERSION = 1;
 const META_BUDGET = 'budget';
 const META_SETTINGS = 'settings';
@@ -48,12 +48,18 @@ const META_PROJECTS = 'projects';
 const META_INITIALIZED = 'initialized';
 
 export class IndexedDBAdapter implements StorageAdapter {
-  readonly name = 'IndexedDB (Local)';
+  readonly name: string;
+  private readonly dbName: string;
   private dbPromise: Promise<IDBPDatabase<LedgerDBSchema>> | null = null;
+
+  constructor(dbName = DEFAULT_DB_NAME) {
+    this.dbName = dbName;
+    this.name = `IndexedDB (${dbName})`;
+  }
 
   private getDb(): Promise<IDBPDatabase<LedgerDBSchema>> {
     if (!this.dbPromise) {
-      this.dbPromise = openDB<LedgerDBSchema>(DB_NAME, DB_VERSION, {
+      this.dbPromise = openDB<LedgerDBSchema>(this.dbName, DB_VERSION, {
         upgrade(db) {
           if (!db.objectStoreNames.contains('transactions')) {
             const store = db.createObjectStore('transactions', { keyPath: 'id' });
@@ -224,4 +230,9 @@ export class IndexedDBAdapter implements StorageAdapter {
   }
 }
 
-export const localStorageAdapter = new IndexedDBAdapter();
+export const guestStorageAdapter = new IndexedDBAdapter(DEFAULT_DB_NAME);
+
+export function createStorageAdapter(dbName: string): IndexedDBAdapter {
+  if (dbName === DEFAULT_DB_NAME) return guestStorageAdapter;
+  return new IndexedDBAdapter(dbName);
+}

@@ -4,8 +4,11 @@ import {
   Copy,
   Database,
   Download,
+  Eraser,
   FileSpreadsheet,
   FolderKanban,
+  KeyRound,
+  LogOut,
   Repeat,
   Share,
   Share2,
@@ -15,11 +18,13 @@ import {
   Tags,
   Trash2,
   Upload,
+  UserPlus,
   Zap,
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { ModalSheet } from '../components/ModalSheet';
 import { useLedger } from '../context/LedgerContext';
+import { changeLocalPassword, type AuthSession } from '../storage/auth';
 import {
   exportTransactionsToCsv,
   serializeSnapshot,
@@ -28,6 +33,8 @@ import {
 import { formatDateTime, getTodayString } from '../utils/format';
 
 interface SettingsPageProps {
+  session: AuthSession;
+  onLogout: () => void;
   onOpenCategories: () => void;
   onOpenRecurring: () => void;
   onOpenProjects: () => void;
@@ -35,6 +42,8 @@ interface SettingsPageProps {
 }
 
 export function SettingsPage({
+  session,
+  onLogout,
   onOpenCategories,
   onOpenRecurring,
   onOpenProjects,
@@ -49,10 +58,13 @@ export function SettingsPage({
     projects,
     budget,
     settings,
+    sampleTxCount,
+    sampleProjectCount,
     markBackedUp,
     importJsonBackup,
     importCsvData,
     loadSampleData,
+    clearSampleData,
     resetAllData,
     showToast,
   } = useLedger();
@@ -62,6 +74,10 @@ export function SettingsPage({
   const [installGuideOpen, setInstallGuideOpen] = useState(false);
   const [cloudModalOpen, setCloudModalOpen] = useState(false);
   const [shortcutModalOpen, setShortcutModalOpen] = useState(false);
+  const [pwdModalOpen, setPwdModalOpen] = useState(false);
+  const [oldPwd, setOldPwd] = useState('');
+  const [newPwd, setNewPwd] = useState('');
+  const [confirmPwd, setConfirmPwd] = useState('');
 
   const isStandalone = useMemo(() => {
     if (typeof window === 'undefined') return false;
@@ -134,9 +150,51 @@ export function SettingsPage({
   };
 
   const handleReset = async () => {
-    if (!window.confirm('确定清空所有账单并恢复默认分类与账户吗？此操作无法撤销。')) return;
+    if (!window.confirm('确定清空当前账号所有账单、专项并恢复默认分类与账户吗？此操作无法撤销。')) return;
     await resetAllData();
   };
+
+  const handleShareApp = async () => {
+    const appUrl = window.location.href.split('#')[0];
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: '轻账 - 个人与专项记账本',
+          text: '推荐你用「轻账」，打开即可选游客或注册账号独立记账（离线免费，支持添加到 iPhone 桌面）：',
+          url: appUrl,
+        });
+        return;
+      } catch {
+        // Cancelled
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(appUrl);
+      showToast('已复制应用链接，发给好友即可独立使用', 'success');
+    } catch {
+      showToast('复制失败，请手动分享网址', 'error');
+    }
+  };
+
+  const handleChangePassword = async () => {
+    if (!session.userId) return;
+    if (newPwd !== confirmPwd) {
+      showToast('两次输入的新密码不一致', 'error');
+      return;
+    }
+    try {
+      await changeLocalPassword(session.userId, oldPwd, newPwd);
+      showToast('密码已更新', 'success');
+      setPwdModalOpen(false);
+      setOldPwd('');
+      setNewPwd('');
+      setConfirmPwd('');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '修改密码失败', 'error');
+    }
+  };
+
+  const totalSampleCount = sampleTxCount + sampleProjectCount;
 
   return (
     <div className="pb-24 pt-safe">
@@ -145,24 +203,52 @@ export function SettingsPage({
       </div>
 
       <div className="px-4 pt-2 space-y-4">
-        {/* Local storage status card */}
-        <div className="ios-card p-4 flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl hero-gradient text-white flex items-center justify-center shrink-0">
-            <ShieldCheck size={24} />
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="text-base font-bold text-gray-900">轻账 PWA</span>
-              <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium">
-                {isStandalone ? '已安装到桌面' : '本地离线模式'}
-              </span>
+        {/* Account & local storage status card */}
+        <div className="ios-card p-4 space-y-3">
+          <div className="flex items-center gap-3.5">
+            <div className="w-12 h-12 rounded-2xl hero-gradient text-white flex items-center justify-center shrink-0 text-lg font-bold">
+              {session.mode === 'user' ? session.displayName.slice(0, 1).toUpperCase() : <ShieldCheck size={24} />}
             </div>
-            <p className="text-xs text-gray-500 mt-0.5">
-              共 {transactions.length} 笔账单 · {accounts.length} 个账户 · 数据保存在本机 IndexedDB
-            </p>
-            <p className="text-[11px] text-gray-400 mt-0.5">
-              上次备份：{formatDateTime(settings.lastBackupAt)}
-            </p>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-base font-bold text-gray-900 truncate">
+                  {session.mode === 'user' ? session.displayName : '游客模式'}
+                </span>
+                <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium">
+                  {session.mode === 'user'
+                    ? `@${session.username}`
+                    : isStandalone
+                      ? '已安装到桌面'
+                      : '本地离线'}
+                </span>
+              </div>
+              <p className="text-xs text-gray-500 mt-0.5">
+                {transactions.length} 笔账单 · {projects.length} 个专项 · {accounts.length} 个账户
+              </p>
+              <p className="text-[11px] text-gray-400 mt-0.5">
+                独立本机存储 · 上次备份：{formatDateTime(settings.lastBackupAt)}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 pt-2 border-t border-gray-100">
+            <button
+              type="button"
+              onClick={onLogout}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-gray-100 text-gray-800 text-xs font-semibold active:bg-gray-200 cursor-pointer"
+            >
+              <LogOut size={14} />
+              <span>{session.mode === 'user' ? '切换账号 / 退出' : '登录 / 注册账号'}</span>
+            </button>
+            {session.mode === 'user' && (
+              <button
+                type="button"
+                onClick={() => setPwdModalOpen(true)}
+                className="inline-flex items-center justify-center gap-1 px-3.5 py-2 rounded-xl bg-gray-100 text-gray-700 text-xs font-semibold active:bg-gray-200 cursor-pointer"
+              >
+                <KeyRound size={14} />
+                <span>改密码</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -218,8 +304,15 @@ export function SettingsPage({
             icon={<Share2 size={18} className="text-teal-600" />}
             bg="bg-teal-50"
             title="分享账单给他人查看"
-            subtitle="只读链接 / 长图 / 文字摘要"
+            subtitle="只读链接 / 长图 / 文字摘要（对方免登录）"
             onClick={onOpenShare}
+          />
+          <MenuItem
+            icon={<UserPlus size={18} className="text-cyan-600" />}
+            bg="bg-cyan-50"
+            title="分享「轻账」给好友使用"
+            subtitle="好友打开可游客或注册账号独立记账，数据互不干扰"
+            onClick={() => void handleShareApp()}
           />
         </div>
 
@@ -296,10 +389,21 @@ export function SettingsPage({
             onClick={() => void loadSampleData()}
           />
           <MenuItem
+            icon={<Eraser size={18} className={totalSampleCount > 0 ? 'text-orange-600' : 'text-gray-400'} />}
+            bg={totalSampleCount > 0 ? 'bg-orange-50' : 'bg-gray-100'}
+            title="一键清除示例账单"
+            subtitle={
+              totalSampleCount > 0
+                ? `当前有 ${sampleTxCount} 笔示例账单${sampleProjectCount > 0 ? `、${sampleProjectCount} 个示例专项` : ''}（保留真实数据）`
+                : '当前没有示例数据'
+            }
+            onClick={() => void clearSampleData()}
+          />
+          <MenuItem
             icon={<Trash2 size={18} className="text-rose-500" />}
             bg="bg-rose-50"
             title="清空全部数据"
-            subtitle="删除所有账单并恢复默认设置"
+            subtitle="删除当前账号所有账单并恢复默认设置"
             danger
             onClick={() => void handleReset()}
           />
@@ -383,6 +487,49 @@ export function SettingsPage({
           >
             <Copy size={15} />
             <span>复制示例链接</span>
+          </button>
+        </div>
+      </ModalSheet>
+
+      {/* Change Password Modal */}
+      <ModalSheet
+        open={pwdModalOpen}
+        onClose={() => {
+          setPwdModalOpen(false);
+          setOldPwd('');
+          setNewPwd('');
+          setConfirmPwd('');
+        }}
+        title="修改密码"
+      >
+        <div className="space-y-3">
+          <input
+            type="password"
+            value={oldPwd}
+            onChange={(e) => setOldPwd(e.target.value)}
+            placeholder="当前密码"
+            className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm outline-none focus:border-teal-500 focus:bg-white"
+          />
+          <input
+            type="password"
+            value={newPwd}
+            onChange={(e) => setNewPwd(e.target.value)}
+            placeholder="新密码（至少 4 位）"
+            className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm outline-none focus:border-teal-500 focus:bg-white"
+          />
+          <input
+            type="password"
+            value={confirmPwd}
+            onChange={(e) => setConfirmPwd(e.target.value)}
+            placeholder="再次输入新密码"
+            className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm outline-none focus:border-teal-500 focus:bg-white"
+          />
+          <button
+            type="button"
+            onClick={() => void handleChangePassword()}
+            className="w-full py-3 rounded-xl hero-gradient text-white text-sm font-semibold cursor-pointer"
+          >
+            确认修改
           </button>
         </div>
       </ModalSheet>

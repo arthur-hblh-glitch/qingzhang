@@ -265,7 +265,7 @@ export function createSampleRenovationProject(): ProjectBook {
     },
   ];
   return {
-    id: createId('proj'),
+    id: createId('sample-proj'),
     name: '新房装修（示例）',
     templateKey: 'renovation',
     icon: preset.icon,
@@ -277,4 +277,8 @@ export function createSampleRenovationProject(): ProjectBook {
     createdAt: now,
     updatedAt: now,
   };
+}
+
+export function isSampleProject(project: ProjectBook): boolean {
+  return project.id.startsWith('sample-proj-') || project.name === '新房装修（示例）';
 }

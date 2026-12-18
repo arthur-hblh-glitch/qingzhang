@@ -14,7 +14,7 @@ import {
   DEFAULT_CATEGORIES,
   DEFAULT_SETTINGS,
 } from '../data/defaults';
-import { localStorageAdapter } from '../storage/indexedDbAdapter';
+import { createStorageAdapter } from '../storage/indexedDbAdapter';
 import type {
   Account,
   AppSettings,
@@ -35,7 +35,12 @@ import {
   type CsvSource,
 } from '../utils/exportImport';
 import { createId, getNowTimeString, getTodayString } from '../utils/format';
-import { createSampleRenovationProject, formatQuantitySpec, getItemPaidCents } from '../utils/projects';
+import {
+  createSampleRenovationProject,
+  formatQuantitySpec,
+  getItemPaidCents,
+  isSampleProject,
+} from '../utils/projects';
 import { processDueRecurringRules } from '../utils/recurring';
 
 export interface ToastMessage {
@@ -84,12 +89,22 @@ interface LedgerContextValue extends LedgerData {
     input: string | ArrayBuffer,
   ) => Promise<{ source: CsvSource; imported: number; skipped: number; duplicates: number }>;
   loadSampleData: () => Promise<void>;
+  clearSampleData: () => Promise<void>;
+  sampleTxCount: number;
+  sampleProjectCount: number;
   resetAllData: () => Promise<void>;
 }
 
 const LedgerContext = createContext<LedgerContextValue | null>(null);
 
-export function LedgerProvider({ children }: { children: ReactNode }) {
+export function LedgerProvider({
+  dbName = 'qingzhang-ledger-db',
+  children,
+}: {
+  dbName?: string;
+  children: ReactNode;
+}) {
+  const adapter = useMemo(() => createStorageAdapter(dbName), [dbName]);
   const [data, setData] = useState<LedgerData>({
     categories: DEFAULT_CATEGORIES,
     accounts: DEFAULT_ACCOUNTS,
@@ -113,7 +128,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    localStorageAdapter
+    adapter
       .loadAll()
       .then(async (loaded) => {
         if (!active) return;
@@ -121,8 +136,8 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
         if (loaded.recurringRules.length > 0) {
           const res = processDueRecurringRules(loaded.recurringRules, getTodayString());
           if (res.changed) {
-            await localStorageAdapter.saveTransactionsBulk(res.generated);
-            await localStorageAdapter.saveRecurringRules(res.updatedRules);
+            await adapter.saveTransactionsBulk(res.generated);
+            await adapter.saveRecurringRules(res.updatedRules);
             if (!active) return;
             setData({
               ...loaded,
@@ -144,7 +159,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [showToast]);
+  }, [adapter, showToast]);
 
   const accountsWithBalance = useMemo(
     () => computeAccountBalances(data.accounts, data.transactions),
@@ -172,7 +187,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
         createdAt: input.createdAt ?? now,
         updatedAt: now,
       };
-      await localStorageAdapter.saveTransaction(tx);
+      await adapter.saveTransaction(tx);
       setData((prev) => {
         const exists = prev.transactions.some((item) => item.id === tx.id);
         return {
@@ -187,7 +202,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
   );
 
   const deleteTransaction = useCallback(async (id: string) => {
-    await localStorageAdapter.deleteTransaction(id);
+    await adapter.deleteTransaction(id);
     setData((prev) => ({
       ...prev,
       transactions: prev.transactions.filter((item) => item.id !== id),
@@ -199,7 +214,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       ...input,
       id: input.id ?? createId('cat'),
     };
-    await localStorageAdapter.saveCategory(cat);
+    await adapter.saveCategory(cat);
     setData((prev) => {
       const exists = prev.categories.some((c) => c.id === cat.id);
       const next = exists
@@ -218,7 +233,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
         showToast('至少需要保留一个分类', 'error');
         return false;
       }
-      await localStorageAdapter.deleteCategory(id);
+      await adapter.deleteCategory(id);
       setData((prev) => ({
         ...prev,
         categories: prev.categories.filter((c) => c.id !== id),
@@ -233,7 +248,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       ...input,
       id: input.id ?? createId('acc'),
     };
-    await localStorageAdapter.saveAccount(acc);
+    await adapter.saveAccount(acc);
     setData((prev) => {
       const exists = prev.accounts.some((a) => a.id === acc.id);
       const next = exists
@@ -254,7 +269,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
         showToast('该账户已有账单记录，无法直接删除', 'error');
         return false;
       }
-      await localStorageAdapter.deleteAccount(id);
+      await adapter.deleteAccount(id);
       setData((prev) => ({
         ...prev,
         accounts: prev.accounts.filter((a) => a.id !== id),
@@ -274,7 +289,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
         : [tpl, ...prev.templates].slice(0, 20);
       return { ...prev, templates: nextList };
     });
-    await localStorageAdapter.saveTemplates(nextList);
+    await adapter.saveTemplates(nextList);
   }, []);
 
   const deleteTemplate = useCallback(async (id: string) => {
@@ -283,7 +298,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       nextList = prev.templates.filter((t) => t.id !== id);
       return { ...prev, templates: nextList };
     });
-    await localStorageAdapter.saveTemplates(nextList);
+    await adapter.saveTemplates(nextList);
   }, []);
 
   const saveRecurringRule = useCallback(async (input: Omit<RecurringRule, 'id'> & { id?: string }) => {
@@ -296,7 +311,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
         : [...prev.recurringRules, rule];
       return { ...prev, recurringRules: nextList };
     });
-    await localStorageAdapter.saveRecurringRules(nextList);
+    await adapter.saveRecurringRules(nextList);
   }, []);
 
   const deleteRecurringRule = useCallback(async (id: string) => {
@@ -305,7 +320,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       nextList = prev.recurringRules.filter((r) => r.id !== id);
       return { ...prev, recurringRules: nextList };
     });
-    await localStorageAdapter.saveRecurringRules(nextList);
+    await adapter.saveRecurringRules(nextList);
   }, []);
 
   const toggleRecurringRule = useCallback(async (id: string) => {
@@ -314,7 +329,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       nextList = prev.recurringRules.map((r) => (r.id === id ? { ...r, enabled: !r.enabled } : r));
       return { ...prev, recurringRules: nextList };
     });
-    await localStorageAdapter.saveRecurringRules(nextList);
+    await adapter.saveRecurringRules(nextList);
   }, []);
 
   const saveProject = useCallback(
@@ -335,7 +350,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       const nextList = existing
         ? data.projects.map((p) => (p.id === saved.id ? saved : p))
         : [saved, ...data.projects];
-      await localStorageAdapter.saveProjects(nextList);
+      await adapter.saveProjects(nextList);
       setData((prev) => ({ ...prev, projects: nextList }));
       return saved;
     },
@@ -345,7 +360,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
   const deleteProject = useCallback(
     async (id: string) => {
       const nextList = data.projects.filter((p) => p.id !== id);
-      await localStorageAdapter.saveProjects(nextList);
+      await adapter.saveProjects(nextList);
       setData((prev) => ({ ...prev, projects: nextList }));
     },
     [data.projects],
@@ -382,7 +397,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
             createdAt: now,
             updatedAt: now,
           };
-          await localStorageAdapter.saveTransaction(tx);
+          await adapter.saveTransaction(tx);
           linkedTransactionId = txId;
           setData((prev) => {
             const exists = prev.transactions.some((t) => t.id === txId);
@@ -396,7 +411,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
         } else if (!syncOptions.enabled && linkedTransactionId) {
           const toRemove = linkedTransactionId;
           linkedTransactionId = undefined;
-          await localStorageAdapter.deleteTransaction(toRemove);
+          await adapter.deleteTransaction(toRemove);
           setData((prev) => ({
             ...prev,
             transactions: prev.transactions.filter((t) => t.id !== toRemove),
@@ -427,7 +442,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
         };
       });
 
-      await localStorageAdapter.saveProjects(nextList);
+      await adapter.saveProjects(nextList);
       setData((prev) => ({ ...prev, projects: nextList }));
     },
     [data.projects, data.settings.currencySymbol],
@@ -438,14 +453,14 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       const project = data.projects.find((p) => p.id === projectId);
       const target = project?.items.find((i) => i.id === itemId);
       if (removeLinkedTx && target?.linkedTransactionId) {
-        await localStorageAdapter.deleteTransaction(target.linkedTransactionId);
+        await adapter.deleteTransaction(target.linkedTransactionId);
       }
       const nextList = data.projects.map((p) =>
         p.id === projectId
           ? { ...p, items: p.items.filter((i) => i.id !== itemId), updatedAt: Date.now() }
           : p,
       );
-      await localStorageAdapter.saveProjects(nextList);
+      await adapter.saveProjects(nextList);
       setData((prev) => ({
         ...prev,
         projects: nextList,
@@ -461,14 +476,14 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
   const loadSampleProject = useCallback(async (): Promise<ProjectBook> => {
     const sample = createSampleRenovationProject();
     const nextList = [sample, ...data.projects];
-    await localStorageAdapter.saveProjects(nextList);
+    await adapter.saveProjects(nextList);
     setData((prev) => ({ ...prev, projects: nextList }));
     showToast('已创建装修花费示例账本', 'success');
     return sample;
   }, [data.projects, showToast]);
 
   const updateBudget = useCallback(async (budget: BudgetSettings) => {
-    await localStorageAdapter.saveBudget(budget);
+    await adapter.saveBudget(budget);
     setData((prev) => ({ ...prev, budget }));
   }, []);
 
@@ -486,7 +501,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       return { ...prev, settings: updated };
     });
     if (updated) {
-      await localStorageAdapter.saveSettings(updated);
+      await adapter.saveSettings(updated);
     }
   }, []);
 
@@ -510,7 +525,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       budget: snapshot.budget,
       settings: snapshot.settings,
     };
-    await localStorageAdapter.replaceAll(next);
+    await adapter.replaceAll(next);
     setData(next);
     return { count: next.transactions.length };
   }, []);
@@ -525,12 +540,12 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
         data.transactions,
       );
       for (const cat of result.newCategories) {
-        await localStorageAdapter.saveCategory(cat);
+        await adapter.saveCategory(cat);
       }
       for (const acc of result.newAccounts) {
-        await localStorageAdapter.saveAccount(acc);
+        await adapter.saveAccount(acc);
       }
-      await localStorageAdapter.saveTransactionsBulk(result.transactions);
+      await adapter.saveTransactionsBulk(result.transactions);
       setData((prev) => ({
         ...prev,
         categories: [...prev.categories, ...result.newCategories].sort(
@@ -551,15 +566,60 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
     [data.accounts, data.categories, data.transactions],
   );
 
+  const sampleTxCount = useMemo(
+    () => data.transactions.filter((tx) => tx.id.startsWith('sample-')).length,
+    [data.transactions],
+  );
+
+  const sampleProjectCount = useMemo(
+    () => data.projects.filter(isSampleProject).length,
+    [data.projects],
+  );
+
   const loadSampleData = useCallback(async () => {
     const samples = createSampleTransactions(new Date());
-    await localStorageAdapter.saveTransactionsBulk(samples);
+    await adapter.saveTransactionsBulk(samples);
     setData((prev) => ({
       ...prev,
       transactions: [...samples, ...prev.transactions],
     }));
     showToast(`已载入 ${samples.length} 笔示例账单`, 'success');
-  }, [showToast]);
+  }, [adapter, showToast]);
+
+  const clearSampleData = useCallback(async () => {
+    const sampleTxIds = data.transactions
+      .filter((tx) => tx.id.startsWith('sample-'))
+      .map((tx) => tx.id);
+    const removedProjects = data.projects.filter(isSampleProject).length;
+    if (sampleTxIds.length === 0 && removedProjects === 0) {
+      showToast('当前没有示例账单需要清除');
+      return;
+    }
+    if (
+      !window.confirm(
+        `确定清除 ${sampleTxIds.length} 笔示例账单${removedProjects > 0 ? `和 ${removedProjects} 个示例专项` : ''}吗？你的真实记录将完整保留。`,
+      )
+    ) {
+      return;
+    }
+    for (const id of sampleTxIds) {
+      await adapter.deleteTransaction(id);
+    }
+    const nextProjects = data.projects.filter((p) => !isSampleProject(p));
+    if (removedProjects > 0) {
+      await adapter.saveProjects(nextProjects);
+    }
+    setData((prev) => ({
+      ...prev,
+      transactions: prev.transactions.filter((tx) => !tx.id.startsWith('sample-')),
+      projects: nextProjects,
+    }));
+    const parts = [
+      sampleTxIds.length > 0 ? `${sampleTxIds.length} 笔示例账单` : '',
+      removedProjects > 0 ? `${removedProjects} 个示例专项` : '',
+    ].filter(Boolean);
+    showToast(`已清除 ${parts.join('和')}`, 'success');
+  }, [adapter, data.projects, data.transactions, showToast]);
 
   const resetAllData = useCallback(async () => {
     const fresh: LedgerData = {
@@ -572,7 +632,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       budget: DEFAULT_BUDGET,
       settings: DEFAULT_SETTINGS,
     };
-    await localStorageAdapter.replaceAll(fresh);
+    await adapter.replaceAll(fresh);
     setData(fresh);
     showToast('已清空并恢复默认设置', 'success');
   }, [showToast]);
@@ -609,6 +669,9 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       importJsonBackup,
       importCsvData,
       loadSampleData,
+      clearSampleData,
+      sampleTxCount,
+      sampleProjectCount,
       resetAllData,
     }),
     [
@@ -642,6 +705,9 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       importJsonBackup,
       importCsvData,
       loadSampleData,
+      clearSampleData,
+      sampleTxCount,
+      sampleProjectCount,
       resetAllData,
     ],
   );

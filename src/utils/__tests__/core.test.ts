@@ -15,13 +15,22 @@ import {
   serializeSnapshot,
 } from '../exportImport';
 import { evaluateKeypadExpression, formatMoney } from '../format';
+import { getDbNameForSession, hashPassword } from '../../storage/auth';
 import {
   buildProjectShareText,
   computeProjectSummary,
   createSampleRenovationProject,
   exportProjectToCsv,
   formatQuantitySpec,
+  isSampleProject,
 } from '../projects';
+import {
+  buildProjectShareUrl,
+  buildSharedProjectPayload,
+  decodeSharedProject,
+  encodeSharedProject,
+  extractSharedProjectFromHash,
+} from '../projectShare';
 import { processDueRecurringRules } from '../recurring';
 import {
   buildSharedPayload,
@@ -283,6 +292,52 @@ describe('project books (renovation & special budgets)', () => {
     const text = buildProjectShareText(proj);
     expect(text).toContain('新房装修（示例）');
     expect(text).toContain('120片 × ¥85.00');
+    expect(isSampleProject(proj)).toBe(true);
+  });
+
+  it('encodes/decodes shared project link with privacy flags', () => {
+    const proj = createSampleRenovationProject();
+    const payload = buildSharedProjectPayload(proj, {
+      currency: '¥',
+      includeDetails: true,
+      hideVendor: true,
+      hideNotes: true,
+      hidePending: true,
+    });
+    // 1 pending item (乳胶漆 276000) excluded
+    expect(payload.items).toHaveLength(3);
+    expect(payload.totalCents).toBe(5027000 - 276000);
+    expect(payload.items.every((i) => i.vendor === undefined && i.note === '')).toBe(true);
+
+    const encoded = encodeSharedProject(payload);
+    const decoded = decodeSharedProject(encoded);
+    expect(decoded?.name).toBe('新房装修（示例）');
+    expect(decoded?.items).toHaveLength(3);
+
+    const url = buildProjectShareUrl(payload, 'https://example.com/qingzhang/');
+    const hash = url.slice(url.indexOf('#'));
+    const fromHash = extractSharedProjectFromHash(hash);
+    expect(fromHash?.paidCents).toBe(2751000);
+  });
+});
+
+describe('local auth helpers', () => {
+  it('isolates DB names per user and preserves legacy DB for guest', () => {
+    expect(getDbNameForSession({ mode: 'guest', displayName: '游客' })).toBe('qingzhang-ledger-db');
+    expect(
+      getDbNameForSession({ mode: 'user', userId: 'usr-abc', username: 'alice', displayName: 'Alice' }),
+    ).toBe('qingzhang-ledger-user-usr-abc');
+  });
+
+  it('hashes passwords deterministically with salt', async () => {
+    const h1 = await hashPassword('pass1234', 'salt-a');
+    const h2 = await hashPassword('pass1234', 'salt-a');
+    const h3 = await hashPassword('pass1234', 'salt-b');
+    const h4 = await hashPassword('wrong', 'salt-a');
+    expect(h1).toBe(h2);
+    expect(h1).not.toBe(h3);
+    expect(h1).not.toBe(h4);
+    expect(h1).toHaveLength(64);
   });
 });
 

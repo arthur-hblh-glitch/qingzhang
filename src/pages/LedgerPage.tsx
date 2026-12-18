@@ -50,8 +50,10 @@ export function LedgerPage({
     accountMap,
     budget,
     settings,
+    sampleTxCount,
     toggleHideAmounts,
     loadSampleData,
+    clearSampleData,
   } = useLedger();
 
   const [query, setQuery] = useState('');
@@ -297,6 +299,15 @@ export function LedgerPage({
             </option>
           ))}
         </select>
+        {sampleTxCount > 0 && (
+          <button
+            type="button"
+            onClick={() => void clearSampleData()}
+            className="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200/70 active:bg-amber-100 cursor-pointer"
+          >
+            清除示例 ({sampleTxCount})
+          </button>
+        )}
       </div>
 
       {/* Optional monthly calendar heatmap */}
