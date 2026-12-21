@@ -275,77 +275,70 @@ export function SettingsPage({
           <MenuItem
             icon={<FolderKanban size={18} className="text-amber-600" />}
             bg="bg-amber-50"
-            title="专项账本 / 装修清单"
-            subtitle={projects.length > 0 ? `共 ${projects.length} 个专项账本` : '装修、旅行、搬家等独立清单'}
+            title="专项账本"
+            subtitle={projects.length > 0 ? `${projects.length} 个` : '装修、旅行等清单'}
             onClick={onOpenProjects}
           />
           <MenuItem
             icon={<Tags size={18} className="text-orange-500" />}
             bg="bg-orange-50"
-            title="自定义收支分类"
-            subtitle={`共 ${categories.length} 个分类`}
+            title="收支分类"
+            subtitle={`${categories.length} 个分类`}
             onClick={onOpenCategories}
           />
           <MenuItem
             icon={<Repeat size={18} className="text-violet-600" />}
             bg="bg-violet-50"
-            title="周期账单与快捷模板"
-            subtitle={`${recurringRules.length} 条定期规则 · ${templates.length} 个模板`}
+            title="周期账单与模板"
+            subtitle={`${recurringRules.length} 条定期 · ${templates.length} 个模板`}
             onClick={onOpenRecurring}
-          />
-          <MenuItem
-            icon={<Zap size={18} className="text-amber-500" />}
-            bg="bg-amber-50"
-            title="iOS 快捷指令极速记账"
-            subtitle="支持敲击手机背面或锁屏一键拉起记账"
-            onClick={() => setShortcutModalOpen(true)}
           />
           <MenuItem
             icon={<Share2 size={18} className="text-teal-600" />}
             bg="bg-teal-50"
-            title="分享账单给他人查看"
-            subtitle="只读链接 / 长图 / 文字摘要（对方免登录）"
+            title="分享月度账单"
+            subtitle="只读链接 / 长图 / 文字"
             onClick={onOpenShare}
           />
           <MenuItem
             icon={<UserPlus size={18} className="text-cyan-600" />}
             bg="bg-cyan-50"
-            title="分享「轻账」给好友使用"
-            subtitle="好友打开可游客或注册账号独立记账，数据互不干扰"
+            title="分享应用给好友"
+            subtitle="各自独立记账，互不干扰"
             onClick={() => void handleShareApp()}
           />
         </div>
 
         {/* Group 2: Backup & Import/Export */}
         <div>
-          <div className="text-xs font-medium text-gray-500 px-2 mb-1.5">数据备份与导入导出</div>
+          <div className="text-xs font-medium text-gray-400 px-2 mb-1.5">数据与备份</div>
           <div className="ios-card divide-y divide-gray-100 overflow-hidden">
             <MenuItem
               icon={<Download size={18} className="text-blue-600" />}
               bg="bg-blue-50"
-              title="导出 JSON 完整备份"
-              subtitle="含分类、账户、预算与全部账单"
+              title="导出备份（JSON）"
+              subtitle="完整数据，换机恢复用"
               onClick={() => void handleExportJson()}
             />
             <MenuItem
               icon={<Upload size={18} className="text-indigo-600" />}
               bg="bg-indigo-50"
-              title="导入 JSON 恢复备份"
-              subtitle="覆盖当前本机数据"
+              title="恢复备份（JSON）"
+              subtitle="覆盖当前账号数据"
               onClick={() => jsonInputRef.current?.click()}
             />
             <MenuItem
               icon={<FileSpreadsheet size={18} className="text-emerald-600" />}
               bg="bg-emerald-50"
-              title="导出 CSV 账单表格"
-              subtitle="可用 Excel 或 Apple Numbers 打开"
+              title="导出表格（CSV）"
+              subtitle="Excel / Numbers 可直接打开"
               onClick={handleExportCsv}
             />
             <MenuItem
               icon={<Database size={18} className="text-purple-600" />}
               bg="bg-purple-50"
-              title="导入微信 / 支付宝 / CSV 账单"
-              subtitle="自动识别格式与 GBK 编码、智能分类并去重"
+              title="导入微信 / 支付宝 / CSV"
+              subtitle="自动识别格式、智能分类与去重"
               onClick={() => csvInputRef.current?.click()}
             />
           </div>
@@ -365,48 +358,47 @@ export function SettingsPage({
           />
         </div>
 
-        {/* Group 3: Cloud Sync (reserved) */}
+        {/* Group 3: Advanced & Demo */}
         <div>
-          <div className="text-xs font-medium text-gray-500 px-2 mb-1.5">云端同步（可选扩展）</div>
-          <div className="ios-card overflow-hidden">
+          <div className="text-xs font-medium text-gray-400 px-2 mb-1.5">更多</div>
+          <div className="ios-card divide-y divide-gray-100 overflow-hidden">
+            <MenuItem
+              icon={<Zap size={18} className="text-amber-500" />}
+              bg="bg-amber-50"
+              title="iOS 快捷指令记账"
+              subtitle="轻点背面一键拉起"
+              onClick={() => setShortcutModalOpen(true)}
+            />
             <MenuItem
               icon={<Cloud size={18} className="text-sky-600" />}
               bg="bg-sky-50"
-              title="云端同步设置"
-              subtitle="当前仅本地保存 · 已预留接口"
+              title="云端同步"
+              subtitle="当前本地存储 · 已预留接口"
               onClick={() => setCloudModalOpen(true)}
             />
+            <MenuItem
+              icon={<Sparkles size={18} className="text-amber-500" />}
+              bg="bg-amber-50"
+              title="载入示例账单"
+              subtitle="体验统计图表"
+              onClick={() => void loadSampleData()}
+            />
+            <MenuItem
+              icon={<Eraser size={18} className={totalSampleCount > 0 ? 'text-orange-600' : 'text-gray-400'} />}
+              bg={totalSampleCount > 0 ? 'bg-orange-50' : 'bg-gray-100'}
+              title="清除示例账单"
+              subtitle={totalSampleCount > 0 ? `共 ${totalSampleCount} 条示例（保留真实记录）` : '暂无示例数据'}
+              onClick={() => void clearSampleData()}
+            />
+            <MenuItem
+              icon={<Trash2 size={18} className="text-rose-500" />}
+              bg="bg-rose-50"
+              title="清空全部数据"
+              subtitle="重置当前账号"
+              danger
+              onClick={() => void handleReset()}
+            />
           </div>
-        </div>
-
-        {/* Group 4: Utilities */}
-        <div className="ios-card divide-y divide-gray-100 overflow-hidden">
-          <MenuItem
-            icon={<Sparkles size={18} className="text-amber-500" />}
-            bg="bg-amber-50"
-            title="载入示例账单"
-            subtitle="快速体验图表统计与多账户效果"
-            onClick={() => void loadSampleData()}
-          />
-          <MenuItem
-            icon={<Eraser size={18} className={totalSampleCount > 0 ? 'text-orange-600' : 'text-gray-400'} />}
-            bg={totalSampleCount > 0 ? 'bg-orange-50' : 'bg-gray-100'}
-            title="一键清除示例账单"
-            subtitle={
-              totalSampleCount > 0
-                ? `当前有 ${sampleTxCount} 笔示例账单${sampleProjectCount > 0 ? `、${sampleProjectCount} 个示例专项` : ''}（保留真实数据）`
-                : '当前没有示例数据'
-            }
-            onClick={() => void clearSampleData()}
-          />
-          <MenuItem
-            icon={<Trash2 size={18} className="text-rose-500" />}
-            bg="bg-rose-50"
-            title="清空全部数据"
-            subtitle="删除当前账号所有账单并恢复默认设置"
-            danger
-            onClick={() => void handleReset()}
-          />
         </div>
 
         <p className="text-center text-[11px] text-gray-400 px-4">
@@ -583,7 +575,7 @@ function MenuItem({ icon, bg, title, subtitle, danger, onClick }: MenuItemProps)
     <button
       type="button"
       onClick={onClick}
-      className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-gray-50 transition-colors cursor-pointer"
+      className="w-full flex items-center gap-3.5 px-4 py-3.5 text-left active:bg-gray-50 transition-colors cursor-pointer"
     >
       <div className={`w-9 h-9 rounded-xl ${bg} flex items-center justify-center shrink-0`}>
         {icon}

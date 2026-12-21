@@ -7,6 +7,7 @@ import {
   Plus,
   Search,
   Share2,
+  SlidersHorizontal,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -60,6 +61,7 @@ export function LedgerPage({
   const [typeFilter, setTypeFilter] = useState<'all' | TransactionType>('all');
   const [accountFilter, setAccountFilter] = useState<string>('all');
   const [searchOpen, setSearchOpen] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
   const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list');
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
@@ -92,83 +94,85 @@ export function LedgerPage({
   const groups = useMemo(() => groupTransactionsByDate(filteredTxs), [filteredTxs]);
   const c = settings.currencySymbol;
   const hidden = settings.hideAmounts;
-  const hasFilters = typeFilter !== 'all' || accountFilter !== 'all' || query.trim() !== '' || (selectedDate !== null && selectedDate.startsWith(`${month}-`));
+  const hasFilters =
+    typeFilter !== 'all' ||
+    accountFilter !== 'all' ||
+    query.trim() !== '' ||
+    (selectedDate !== null && selectedDate.startsWith(`${month}-`));
 
   return (
     <div className="pb-24">
       {/* Top gradient hero */}
       <div className="hero-gradient pt-safe-hero px-4 pb-6 rounded-b-[28px] text-white shadow-md shadow-teal-900/10">
-        <div className="flex items-center justify-between gap-2 mb-2.5">
+        <div className="flex items-center justify-between gap-2 mb-3">
           <div className="inline-flex bg-black/18 p-0.5 rounded-full">
             <button
               type="button"
-              className="px-3 py-1 rounded-full text-xs font-semibold bg-white text-teal-800 shadow-xs cursor-pointer"
+              className="px-3.5 py-1 rounded-full text-xs font-semibold bg-white text-teal-800 shadow-xs cursor-pointer"
             >
-              日常账单
+              日常
             </button>
             <button
               type="button"
               onClick={onOpenProjects}
-              className="px-3 py-1 rounded-full text-xs font-semibold text-white/85 active:text-white cursor-pointer"
+              className="px-3.5 py-1 rounded-full text-xs font-semibold text-white/85 active:text-white cursor-pointer"
             >
-              专项账本
+              专项
             </button>
-          </div>
-          <span className="text-sm font-bold tracking-tight text-white/95">轻账</span>
-        </div>
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <MonthPicker month={month} onChange={onMonthChange} variant="light" />
           </div>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => void toggleHideAmounts()}
               aria-label={hidden ? '显示金额' : '隐藏金额'}
-              className="w-9 h-9 rounded-full bg-white/16 text-white flex items-center justify-center active:bg-white/25 cursor-pointer"
+              className="w-8.5 h-8.5 rounded-full bg-white/16 text-white flex items-center justify-center active:bg-white/25 cursor-pointer"
             >
-              {hidden ? <EyeOff size={17} /> : <Eye size={17} />}
+              {hidden ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>
             <button
               type="button"
               onClick={() => setSearchOpen((v) => !v)}
               aria-label="搜索账单"
-              className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+              className={`w-8.5 h-8.5 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
                 searchOpen || query ? 'bg-white text-teal-700' : 'bg-white/16 text-white active:bg-white/25'
               }`}
             >
-              <Search size={17} />
+              <Search size={16} />
             </button>
             <button
               type="button"
               onClick={onShare}
               aria-label="分享账单"
-              className="w-9 h-9 rounded-full bg-white/16 text-white flex items-center justify-center active:bg-white/25 cursor-pointer"
+              className="w-8.5 h-8.5 rounded-full bg-white/16 text-white flex items-center justify-center active:bg-white/25 cursor-pointer"
             >
-              <Share2 size={17} />
+              <Share2 size={16} />
             </button>
           </div>
         </div>
 
-        {/* Main metrics */}
-        <div className="mt-5">
-          <div className="text-xs text-white/80">本月支出</div>
-          <div className="text-[34px] leading-tight font-bold tabular-nums tracking-tight mt-0.5">
-            {formatMoney(summary.expenseCents, c, false, hidden)}
+        {/* Month switcher & Hero expense */}
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="text-xs text-white/75">本月支出</div>
+            <div className="text-[34px] leading-tight font-bold tabular-nums tracking-tight mt-0.5">
+              {formatMoney(summary.expenseCents, c, false, hidden)}
+            </div>
           </div>
-          <div className="grid grid-cols-2 gap-4 mt-3.5 text-sm">
-            <div>
-              <span className="text-xs text-white/75">本月收入</span>
-              <div className="font-semibold tabular-nums mt-0.5">
-                {formatMoney(summary.incomeCents, c, false, hidden)}
-              </div>
-            </div>
-            <div>
-              <span className="text-xs text-white/75">本月结余</span>
-              <div className="font-semibold tabular-nums mt-0.5">
-                {formatMoney(summary.balanceCents, c, true, hidden)}
-              </div>
-            </div>
+          <MonthPicker month={month} onChange={onMonthChange} variant="light" />
+        </div>
+
+        <div className="flex items-center gap-6 mt-3 text-xs text-white/90">
+          <div>
+            <span className="text-white/70">收入 </span>
+            <span className="font-semibold tabular-nums">
+              {formatMoney(summary.incomeCents, c, false, hidden)}
+            </span>
+          </div>
+          <div>
+            <span className="text-white/70">结余 </span>
+            <span className="font-semibold tabular-nums">
+              {formatMoney(summary.balanceCents, c, true, hidden)}
+            </span>
           </div>
         </div>
 
@@ -186,12 +190,12 @@ export function LedgerPage({
                 )}
                 <span>
                   {budgetProgress.status === 'over'
-                    ? `已超支 ${formatMoney(Math.abs(budgetProgress.remainingCents), c, false, hidden)}`
-                    : `预算剩余 ${formatMoney(budgetProgress.remainingCents, c, false, hidden)}`}
+                    ? `超支 ${formatMoney(Math.abs(budgetProgress.remainingCents), c, false, hidden)}`
+                    : `预算剩 ${formatMoney(budgetProgress.remainingCents, c, false, hidden)}`}
                 </span>
               </span>
               <span className="tabular-nums text-white/85 font-medium">
-                {Math.round(budgetProgress.ratio * 100)}% / {formatMoney(budgetProgress.budgetCents, c, false, hidden)}
+                {Math.round(budgetProgress.ratio * 100)}%
               </span>
             </div>
             <div className="h-1.5 rounded-full bg-white/20 mt-2 overflow-hidden">
@@ -210,7 +214,7 @@ export function LedgerPage({
         )}
       </div>
 
-      {/* Search bar (collapsible) */}
+      {/* Collapsible search bar */}
       {searchOpen && (
         <div className="px-4 pt-3">
           <div className="flex items-center gap-2 bg-white rounded-2xl px-3.5 py-2.5 shadow-xs border border-black/5">
@@ -219,7 +223,7 @@ export function LedgerPage({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="搜索分类、备注、账户或金额..."
+              placeholder="搜分类、备注、账户或金额..."
               autoFocus
               className="flex-1 text-sm text-gray-900 placeholder:text-gray-400 outline-none bg-transparent"
             />
@@ -236,79 +240,112 @@ export function LedgerPage({
         </div>
       )}
 
-      {/* Filter pills & List/Calendar switch */}
-      <div className="px-4 pt-3 flex items-center gap-2 overflow-x-auto no-scrollbar">
-        <div className="shrink-0 inline-flex bg-white border border-black/5 rounded-full p-0.5">
-          <button
-            type="button"
-            onClick={() => {
+      {/* Clean single-row segmented filter + calendar & account filter buttons */}
+      <div className="px-4 pt-3.5 flex items-center gap-2">
+        <div className="flex-1 grid grid-cols-4 bg-white p-1 rounded-2xl border border-black/5 shadow-xs">
+          {[
+            { key: 'all' as const, label: '全部' },
+            { key: 'expense' as const, label: '支出' },
+            { key: 'income' as const, label: '收入' },
+            { key: 'transfer' as const, label: '转账' },
+          ].map((pill) => (
+            <button
+              key={pill.key}
+              type="button"
+              onClick={() => setTypeFilter(pill.key)}
+              className={`py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                typeFilter === pill.key ? 'bg-gray-900 text-white shadow-xs' : 'text-gray-500'
+              }`}
+            >
+              {pill.label}
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            if (viewMode === 'calendar') {
               setViewMode('list');
               setSelectedDate(null);
-            }}
-            aria-label="列表视图"
-            className={`w-7 h-7 rounded-full flex items-center justify-center cursor-pointer ${
-              viewMode === 'list' ? 'bg-gray-900 text-white' : 'text-gray-500'
-            }`}
-          >
-            <List size={14} />
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('calendar')}
-            aria-label="日历视图"
-            className={`w-7 h-7 rounded-full flex items-center justify-center cursor-pointer ${
-              viewMode === 'calendar' ? 'bg-gray-900 text-white' : 'text-gray-500'
-            }`}
-          >
-            <CalendarDays size={14} />
-          </button>
-        </div>
-        {[
-          { key: 'all' as const, label: '全部' },
-          { key: 'expense' as const, label: '支出' },
-          { key: 'income' as const, label: '收入' },
-          { key: 'transfer' as const, label: '转账' },
-        ].map((pill) => (
-          <button
-            key={pill.key}
-            type="button"
-            onClick={() => setTypeFilter(pill.key)}
-            className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
-              typeFilter === pill.key
-                ? 'bg-gray-900 text-white'
-                : 'bg-white text-gray-600 border border-black/5 active:bg-gray-100'
-            }`}
-          >
-            {pill.label}
-          </button>
-        ))}
-        <select
-          aria-label="按账户筛选"
-          value={accountFilter}
-          onChange={(e) => setAccountFilter(e.target.value)}
-          className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-medium outline-none cursor-pointer ${
-            accountFilter !== 'all'
-              ? 'bg-teal-700 text-white'
-              : 'bg-white text-gray-600 border border-black/5'
+            } else {
+              setViewMode('calendar');
+            }
+          }}
+          aria-label={viewMode === 'calendar' ? '切回列表' : '日历视图'}
+          className={`w-10 h-10 rounded-2xl flex items-center justify-center border shadow-xs transition-colors shrink-0 cursor-pointer ${
+            viewMode === 'calendar'
+              ? 'bg-gray-900 text-white border-gray-900'
+              : 'bg-white text-gray-600 border-black/5'
           }`}
         >
-          <option value="all">全部账户</option>
-          {accountsWithBalance.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-        </select>
-        {sampleTxCount > 0 && (
-          <button
-            type="button"
-            onClick={() => void clearSampleData()}
-            className="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200/70 active:bg-amber-100 cursor-pointer"
-          >
-            清除示例 ({sampleTxCount})
-          </button>
-        )}
+          {viewMode === 'calendar' ? <List size={17} /> : <CalendarDays size={17} />}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setFilterOpen((v) => !v)}
+          aria-label="按账户筛选"
+          className={`w-10 h-10 rounded-2xl flex items-center justify-center border shadow-xs transition-colors shrink-0 relative cursor-pointer ${
+            filterOpen || accountFilter !== 'all'
+              ? 'bg-teal-700 text-white border-teal-700'
+              : 'bg-white text-gray-600 border-black/5'
+          }`}
+        >
+          <SlidersHorizontal size={16} />
+          {accountFilter !== 'all' && (
+            <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-[#F2F2F7]" />
+          )}
+        </button>
       </div>
+
+      {/* Expandable clean account pill bar (replaces cramped native select) */}
+      {(filterOpen || accountFilter !== 'all' || sampleTxCount > 0) && (
+        <div className="px-4 pt-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          {(filterOpen || accountFilter !== 'all') && (
+            <>
+              <button
+                type="button"
+                onClick={() => setAccountFilter('all')}
+                className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer ${
+                  accountFilter === 'all'
+                    ? 'bg-teal-700 text-white'
+                    : 'bg-white text-gray-600 border border-black/5'
+                }`}
+              >
+                全部账户
+              </button>
+              {accountsWithBalance.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  onClick={() => setAccountFilter(accountFilter === a.id ? 'all' : a.id)}
+                  className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer ${
+                    accountFilter === a.id
+                      ? 'bg-teal-700 text-white'
+                      : 'bg-white text-gray-600 border border-black/5'
+                  }`}
+                >
+                  <span
+                    className="w-2 h-2 rounded-full"
+                    style={{ backgroundColor: accountFilter === a.id ? '#fff' : a.color }}
+                  />
+                  <span>{a.name}</span>
+                </button>
+              ))}
+            </>
+          )}
+          {sampleTxCount > 0 && (
+            <button
+              type="button"
+              onClick={() => void clearSampleData()}
+              className="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200/70 active:bg-amber-100 cursor-pointer"
+            >
+              清除示例 ({sampleTxCount})
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Optional monthly calendar heatmap */}
       {viewMode === 'calendar' && (
@@ -324,21 +361,19 @@ export function LedgerPage({
       )}
 
       {/* Transaction list */}
-      <div className="px-4 pt-3 space-y-3">
+      <div className="px-4 pt-3.5 space-y-3">
         {groups.length === 0 ? (
           <div className="ios-card px-6 py-12 text-center">
             <div className="w-12 h-12 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center mx-auto">
               <Plus size={24} />
             </div>
             <h3 className="text-base font-semibold text-gray-900 mt-3">
-              {hasFilters ? '没有符合条件的账单' : '本月还没有记账记录'}
+              {hasFilters ? '没有符合条件的账单' : '本月还没有账单'}
             </h3>
             <p className="text-xs text-gray-400 mt-1">
-              {hasFilters
-                ? '试试切换筛选条件或清空搜索关键词'
-                : '点击下方按钮或底部「+」，随时记录第一笔收支'}
+              {hasFilters ? '试试切换筛选条件' : '点击下方或底部「+」快速记一笔'}
             </p>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 mt-5">
+            <div className="flex flex-col gap-2.5 mt-5 max-w-[240px] mx-auto">
               {hasFilters ? (
                 <button
                   type="button"
@@ -348,27 +383,27 @@ export function LedgerPage({
                     setQuery('');
                     setSelectedDate(null);
                   }}
-                  className="px-5 py-2.5 rounded-full bg-gray-900 text-white text-xs font-semibold cursor-pointer"
+                  className="w-full py-2.5 rounded-full bg-gray-900 text-white text-xs font-semibold cursor-pointer"
                 >
-                  清除筛选
+                  重置筛选
                 </button>
               ) : (
                 <>
                   <button
                     type="button"
                     onClick={onAdd}
-                    className="w-full sm:w-auto px-6 py-2.5 rounded-full hero-gradient text-white text-xs font-semibold shadow-sm active:opacity-90 cursor-pointer"
+                    className="w-full py-3 rounded-full hero-gradient text-white text-sm font-semibold shadow-sm active:opacity-90 cursor-pointer"
                   >
-                    立即记一笔
+                    记一笔
                   </button>
                   {transactions.length === 0 && (
                     <button
                       type="button"
                       onClick={() => void loadSampleData()}
-                      className="w-full sm:w-auto inline-flex items-center justify-center gap-1 px-5 py-2.5 rounded-full bg-teal-50 text-teal-700 text-xs font-semibold active:bg-teal-100 cursor-pointer"
+                      className="w-full inline-flex items-center justify-center gap-1 py-2.5 rounded-full bg-gray-100 text-gray-600 text-xs font-medium active:bg-gray-200 cursor-pointer"
                     >
-                      <Sparkles size={14} />
-                      <span>载入示例账单体验</span>
+                      <Sparkles size={13} />
+                      <span>载入示例账单</span>
                     </button>
                   )}
                 </>
@@ -382,10 +417,10 @@ export function LedgerPage({
                 <span className="font-medium">{formatDayHeading(group.date)}</span>
                 <div className="flex items-center gap-2.5 tabular-nums">
                   {group.incomeCents > 0 && (
-                    <span>收 {formatMoney(group.incomeCents, c, false, hidden)}</span>
+                    <span className="text-emerald-600">+{formatMoney(group.incomeCents, c, false, hidden)}</span>
                   )}
                   {group.expenseCents > 0 && (
-                    <span>支 {formatMoney(group.expenseCents, c, false, hidden)}</span>
+                    <span>-{formatMoney(group.expenseCents, c, false, hidden)}</span>
                   )}
                 </div>
               </div>

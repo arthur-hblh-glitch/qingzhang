@@ -1,7 +1,9 @@
 import {
   AlertTriangle,
   ArrowLeftRight,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   Eye,
   EyeOff,
   Plus,
@@ -65,6 +67,7 @@ export function AssetsPage({
   const [monthlyInput, setMonthlyInput] = useState('');
   const [thresholdInput, setThresholdInput] = useState(80);
   const [catBudgetInputs, setCatBudgetInputs] = useState<Record<string, string>>({});
+  const [catBudgetOpen, setCatBudgetOpen] = useState(false);
 
   const c = settings.currencySymbol;
   const hidden = settings.hideAmounts;
@@ -97,6 +100,7 @@ export function AssetsPage({
       if (v > 0) map[k] = (v / 100).toString();
     }
     setCatBudgetInputs(map);
+    setCatBudgetOpen(Object.keys(map).length > 0);
   }, [budgetModalOpen, budget]);
 
   const openBudgetEditor = () => {
@@ -410,27 +414,50 @@ export function AssetsPage({
       <ModalSheet
         open={budgetModalOpen}
         onClose={() => onBudgetModalChange(false)}
-        title="月度预算设置"
+        title="月度预算"
+        headerRight={
+          <button
+            type="button"
+            onClick={() => void handleSaveBudget()}
+            className="px-3.5 py-1.5 rounded-full hero-gradient text-white text-xs font-semibold shadow-xs active:opacity-90 cursor-pointer"
+          >
+            保存
+          </button>
+        }
+        footer={
+          <button
+            type="button"
+            onClick={() => void handleSaveBudget()}
+            className="w-full py-3 rounded-xl hero-gradient text-white text-sm font-semibold active:opacity-90 cursor-pointer"
+          >
+            保存预算
+          </button>
+        }
       >
         <div className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">
-              每月总支出预算（元，留空或填 0 关闭）
+            <label className="block text-xs font-medium text-gray-500 mb-1.5">
+              每月总预算（元，留空或填 0 关闭）
             </label>
-            <input
-              type="number"
-              inputMode="decimal"
-              value={monthlyInput}
-              onChange={(e) => setMonthlyInput(e.target.value)}
-              placeholder="例如 4000"
-              className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-base font-semibold tabular-nums outline-none focus:border-teal-500 focus:bg-white"
-            />
+            <div className="relative">
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-lg font-semibold text-gray-400">
+                {c}
+              </span>
+              <input
+                type="number"
+                inputMode="decimal"
+                value={monthlyInput}
+                onChange={(e) => setMonthlyInput(e.target.value)}
+                placeholder="4000"
+                className="w-full rounded-2xl border border-gray-200 bg-gray-50 pl-9 pr-3.5 py-3 text-xl font-bold tabular-nums outline-none focus:border-teal-500 focus:bg-white"
+              />
+            </div>
           </div>
 
-          <div>
-            <div className="flex items-center justify-between text-xs text-gray-500 mb-1">
-              <span>超支预警提醒比例</span>
-              <span className="font-semibold text-gray-800 tabular-nums">{thresholdInput}%</span>
+          <div className="rounded-2xl bg-gray-50 p-3.5">
+            <div className="flex items-center justify-between text-xs text-gray-500 mb-2">
+              <span>超支预警线</span>
+              <span className="font-semibold text-gray-900 tabular-nums">{thresholdInput}%</span>
             </div>
             <input
               type="range"
@@ -443,10 +470,21 @@ export function AssetsPage({
             />
           </div>
 
-          <div>
-            <div className="text-xs font-medium text-gray-500 mb-2">
-              分类预算（可选，单独控制高频支出）
-            </div>
+          <button
+            type="button"
+            onClick={() => setCatBudgetOpen((v) => !v)}
+            className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-gray-50 text-xs font-medium text-gray-600 active:bg-gray-100 cursor-pointer"
+          >
+            <span>
+              分类预算（可选）
+              {Object.values(catBudgetInputs).some((v) => parseYuanToCents(v) > 0) && (
+                <span className="text-teal-600 ml-1">· 已设</span>
+              )}
+            </span>
+            {catBudgetOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+          </button>
+
+          {catBudgetOpen && (
             <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
               {expenseCategories.map((cat) => (
                 <div key={cat.id} className="flex items-center justify-between gap-3">
@@ -467,15 +505,7 @@ export function AssetsPage({
                 </div>
               ))}
             </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => void handleSaveBudget()}
-            className="w-full py-3 rounded-xl hero-gradient text-white text-sm font-semibold active:opacity-90 cursor-pointer"
-          >
-            保存预算
-          </button>
+          )}
         </div>
       </ModalSheet>
 
@@ -485,16 +515,34 @@ export function AssetsPage({
         onClose={() => setAccModalOpen(false)}
         title={editingAcc ? '编辑账户' : '添加账户'}
         headerRight={
-          editingAcc ? (
+          <div className="flex items-center gap-1.5">
+            {editingAcc && (
+              <button
+                type="button"
+                onClick={() => void handleDeleteAccount()}
+                aria-label="删除账户"
+                className="w-8 h-8 rounded-full bg-rose-50 text-rose-500 flex items-center justify-center active:bg-rose-100 cursor-pointer"
+              >
+                <Trash2 size={16} />
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => void handleDeleteAccount()}
-              aria-label="删除账户"
-              className="w-8 h-8 rounded-full bg-rose-50 text-rose-500 flex items-center justify-center active:bg-rose-100 cursor-pointer"
+              onClick={() => void handleSaveAccount()}
+              className="px-3.5 py-1.5 rounded-full hero-gradient text-white text-xs font-semibold shadow-xs active:opacity-90 cursor-pointer"
             >
-              <Trash2 size={16} />
+              保存
             </button>
-          ) : null
+          </div>
+        }
+        footer={
+          <button
+            type="button"
+            onClick={() => void handleSaveAccount()}
+            className="w-full py-3 rounded-xl hero-gradient text-white text-sm font-semibold active:opacity-90 cursor-pointer"
+          >
+            保存账户
+          </button>
         }
       >
         <div className="space-y-4">
@@ -506,42 +554,46 @@ export function AssetsPage({
               onChange={(e) => setAccName(e.target.value)}
               placeholder="账户名称（如：招商银行）"
               maxLength={14}
-              className="flex-1 rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm font-medium outline-none focus:border-teal-500 focus:bg-white"
+              className="flex-1 rounded-2xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm font-medium outline-none focus:border-teal-500 focus:bg-white"
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs text-gray-500 mb-1">账户类型</label>
-              <select
-                value={accType}
-                onChange={(e) => setAccType(e.target.value as AccountType)}
-                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm"
-              >
-                {Object.entries(ACCOUNT_TYPE_LABELS).map(([k, label]) => (
-                  <option key={k} value={k}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs text-gray-500 mb-1">
-                {editingAcc ? '当前余额（元，可校准）' : '初始余额（元，负债填负）'}
-              </label>
-              <input
-                type="number"
-                inputMode="decimal"
-                value={accBalanceInput}
-                onChange={(e) => setAccBalanceInput(e.target.value)}
-                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm font-semibold tabular-nums outline-none focus:border-teal-500 focus:bg-white"
-              />
+          <div>
+            <label className="block text-xs text-gray-500 mb-1.5">
+              {editingAcc ? '当前余额（元，可直接校准）' : '初始余额（元，负债填负数）'}
+            </label>
+            <input
+              type="number"
+              inputMode="decimal"
+              value={accBalanceInput}
+              onChange={(e) => setAccBalanceInput(e.target.value)}
+              className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-lg font-bold tabular-nums outline-none focus:border-teal-500 focus:bg-white"
+            />
+          </div>
+
+          <div>
+            <div className="text-xs text-gray-500 mb-1.5">账户类型</div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {Object.entries(ACCOUNT_TYPE_LABELS).map(([k, label]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setAccType(k as AccountType)}
+                  className={`py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                    accType === k
+                      ? 'bg-gray-900 text-white border-gray-900'
+                      : 'bg-gray-50 text-gray-600 border-gray-200'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
           </div>
 
           <div>
-            <div className="text-xs text-gray-500 mb-2">颜色</div>
-            <div className="flex flex-wrap gap-2">
+            <div className="text-xs text-gray-500 mb-2">颜色与图标</div>
+            <div className="flex flex-wrap gap-2 mb-3">
               {COLOR_PALETTE.slice(0, 12).map((col) => (
                 <button
                   key={col}
@@ -554,10 +606,6 @@ export function AssetsPage({
                 />
               ))}
             </div>
-          </div>
-
-          <div>
-            <div className="text-xs text-gray-500 mb-2">图标</div>
             <div className="flex flex-wrap gap-2">
               {ACCOUNT_ICON_KEYS.map((key) => (
                 <button
@@ -574,8 +622,8 @@ export function AssetsPage({
             </div>
           </div>
 
-          <label className="flex items-center justify-between py-2 text-sm text-gray-700 cursor-pointer">
-            <span>计入总资产与净资产</span>
+          <label className="flex items-center justify-between py-1 text-sm text-gray-700 cursor-pointer">
+            <span>计入总资产</span>
             <input
               type="checkbox"
               checked={accInclude}
@@ -583,14 +631,6 @@ export function AssetsPage({
               className="accent-teal-600 w-4.5 h-4.5"
             />
           </label>
-
-          <button
-            type="button"
-            onClick={() => void handleSaveAccount()}
-            className="w-full py-3 rounded-xl hero-gradient text-white text-sm font-semibold active:opacity-90 cursor-pointer"
-          >
-            保存账户
-          </button>
         </div>
       </ModalSheet>
     </div>

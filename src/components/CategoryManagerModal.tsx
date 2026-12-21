@@ -79,6 +79,46 @@ export function CategoryManagerModal({ open, onClose }: CategoryManagerModalProp
         onClose();
       }}
       title={inForm ? (editing ? '编辑分类' : '新增分类') : '管理收支分类'}
+      headerRight={
+        inForm ? (
+          <button
+            type="button"
+            onClick={() => void handleSave()}
+            className="px-3.5 py-1.5 rounded-full hero-gradient text-white text-xs font-semibold shadow-xs cursor-pointer"
+          >
+            保存
+          </button>
+        ) : null
+      }
+      footer={
+        inForm ? (
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={cancelForm}
+              className="py-3 rounded-xl bg-gray-100 text-gray-700 text-sm font-semibold active:bg-gray-200 cursor-pointer"
+            >
+              取消
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleSave()}
+              className="py-3 rounded-xl hero-gradient text-white text-sm font-semibold active:opacity-90 cursor-pointer"
+            >
+              保存分类
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={startCreate}
+            className="w-full flex items-center justify-center gap-1.5 py-3 rounded-xl hero-gradient text-white text-sm font-semibold active:opacity-90 cursor-pointer"
+          >
+            <Plus size={17} />
+            <span>新增{tab === 'expense' ? '支出' : '收入'}分类</span>
+          </button>
+        )
+      }
     >
       {inForm ? (
         <div className="space-y-4">
@@ -127,23 +167,6 @@ export function CategoryManagerModal({ open, onClose }: CategoryManagerModalProp
                 </button>
               ))}
             </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5 pt-2">
-            <button
-              type="button"
-              onClick={cancelForm}
-              className="py-3 rounded-xl bg-gray-100 text-gray-700 text-sm font-semibold active:bg-gray-200 cursor-pointer"
-            >
-              取消
-            </button>
-            <button
-              type="button"
-              onClick={handleSave}
-              className="py-3 rounded-xl hero-gradient text-white text-sm font-semibold active:opacity-90 cursor-pointer"
-            >
-              保存分类
-            </button>
           </div>
         </div>
       ) : (
@@ -197,15 +220,6 @@ export function CategoryManagerModal({ open, onClose }: CategoryManagerModalProp
               </div>
             ))}
           </div>
-
-          <button
-            type="button"
-            onClick={startCreate}
-            className="w-full flex items-center justify-center gap-1.5 py-3 rounded-xl hero-gradient text-white text-sm font-semibold active:opacity-90 cursor-pointer"
-          >
-            <Plus size={17} />
-            <span>新增{tab === 'expense' ? '支出' : '收入'}分类</span>
-          </button>
         </div>
       )}
     </ModalSheet>

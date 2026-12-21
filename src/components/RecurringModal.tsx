@@ -98,7 +98,47 @@ export function RecurringModal({ open, onClose }: RecurringModalProps) {
         setCreating(false);
         onClose();
       }}
-      title={creating ? '新增周期账单' : '周期账单与快捷模板'}
+      title={creating ? '新增周期账单' : '周期账单与模板'}
+      headerRight={
+        creating ? (
+          <button
+            type="button"
+            onClick={() => void handleSaveRule()}
+            className="px-3.5 py-1.5 rounded-full hero-gradient text-white text-xs font-semibold shadow-xs cursor-pointer"
+          >
+            保存
+          </button>
+        ) : null
+      }
+      footer={
+        creating ? (
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => setCreating(false)}
+              className="py-3 rounded-xl bg-gray-100 text-gray-700 text-sm font-semibold cursor-pointer"
+            >
+              取消
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleSaveRule()}
+              className="py-3 rounded-xl hero-gradient text-white text-sm font-semibold cursor-pointer"
+            >
+              保存规则
+            </button>
+          </div>
+        ) : tab === 'recurring' ? (
+          <button
+            type="button"
+            onClick={startCreate}
+            className="w-full flex items-center justify-center gap-1.5 py-3 rounded-xl hero-gradient text-white text-sm font-semibold cursor-pointer"
+          >
+            <Plus size={16} />
+            <span>新增周期账单</span>
+          </button>
+        ) : undefined
+      }
     >
       {creating ? (
         <div className="space-y-3.5">
@@ -230,23 +270,6 @@ export function RecurringModal({ open, onClose }: RecurringModalProps) {
               className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none focus:border-teal-500 focus:bg-white"
             />
           </div>
-
-          <div className="grid grid-cols-2 gap-2.5 pt-1">
-            <button
-              type="button"
-              onClick={() => setCreating(false)}
-              className="py-3 rounded-xl bg-gray-100 text-gray-700 text-sm font-semibold cursor-pointer"
-            >
-              取消
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleSaveRule()}
-              className="py-3 rounded-xl hero-gradient text-white text-sm font-semibold cursor-pointer"
-            >
-              保存规则
-            </button>
-          </div>
         </div>
       ) : (
         <div className="space-y-3.5">
@@ -324,14 +347,6 @@ export function RecurringModal({ open, onClose }: RecurringModalProps) {
                   })}
                 </div>
               )}
-              <button
-                type="button"
-                onClick={startCreate}
-                className="w-full flex items-center justify-center gap-1.5 py-3 rounded-xl hero-gradient text-white text-sm font-semibold cursor-pointer"
-              >
-                <Plus size={16} />
-                <span>新增周期账单</span>
-              </button>
             </>
           ) : (
             <>

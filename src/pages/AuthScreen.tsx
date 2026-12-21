@@ -83,9 +83,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
           ¥
         </div>
         <h1 className="text-2xl font-bold tracking-tight mt-3">轻账</h1>
-        <p className="text-xs text-white/85 mt-1">
-          简洁私密的个人与专项记账本 · 支持多用户与游客模式
-        </p>
+        <p className="text-xs text-white/85 mt-1">个人与专项记账 · 支持多账号与游客</p>
       </div>
 
       {/* Form card */}
@@ -258,9 +256,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
 
         <div className="flex items-start gap-2 px-2 pt-4 pb-6 text-[11px] text-gray-400 leading-relaxed">
           <ShieldCheck size={14} className="shrink-0 mt-0.5 text-teal-600" />
-          <span>
-            所有账号与账单均存储在当前设备本地（每个账号独立隔离、密码加盐哈希），免代理离线可用；发链接给家人朋友即可各自在手机上独立使用。更换设备请使用「导出 JSON 备份」。
-          </span>
+          <span>数据仅存于本机（多账号独立隔离），免代理离线可用；换机请导出 JSON 备份。</span>
         </div>
       </div>
     </div>

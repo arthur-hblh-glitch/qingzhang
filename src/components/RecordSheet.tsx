@@ -1,4 +1,4 @@
-import { ArrowRight, BookmarkPlus, Calendar, Delete, Settings2, Trash2 } from 'lucide-react';
+import { ArrowLeftRight, BookmarkPlus, Calendar, Delete, Settings2, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useLedger } from '../context/LedgerContext';
 import type { QuickAddPrefill, Transaction, TransactionTemplate, TransactionType } from '../types/ledger';
@@ -98,7 +98,6 @@ export function RecordSheet({
     }
   }, [open, editingTx, initialType, initialAccountId, prefill, accountsWithBalance, categories]);
 
-  // Ensure selected category belongs to current type
   useEffect(() => {
     if (!open || type === 'transfer') return;
     if (!visibleCategories.some((c) => c.id === categoryId)) {
@@ -135,7 +134,6 @@ export function RecordSheet({
       });
       return;
     }
-    // Digit
     setExpr((prev) => {
       const lastPart = prev.split(/[+-]/).pop() ?? '';
       if (lastPart.includes('.') && lastPart.split('.')[1].length >= 2) return prev;
@@ -188,7 +186,7 @@ export function RecordSheet({
         time: editingTx ? time : getNowTimeString(),
         note: note.trim(),
       });
-      showToast(editingTx ? '账单已更新' : '已记一笔', 'success');
+      showToast(editingTx ? '已更新' : '已记一笔', 'success');
       if (keepOpen && !editingTx) {
         setExpr('');
         setNote('');
@@ -226,15 +224,20 @@ export function RecordSheet({
       toAccountId: type === 'transfer' ? toAccountId : undefined,
       note: note.trim(),
     });
-    showToast(`已保存快捷模板「${defaultName.slice(0, 10)}」`, 'success');
+    showToast(`已存模板「${defaultName.slice(0, 10)}」`, 'success');
   };
 
   const handleDelete = async () => {
     if (!editingTx) return;
-    if (!window.confirm('确定删除这笔账单记录吗？')) return;
+    if (!window.confirm('确定删除这笔账单吗？')) return;
     await deleteTransaction(editingTx.id);
-    showToast('已删除该笔记录');
+    showToast('已删除');
     onClose();
+  };
+
+  const swapTransferAccounts = () => {
+    setAccountId(toAccountId);
+    setToAccountId(accountId);
   };
 
   const todayStr = getTodayString();
@@ -253,7 +256,7 @@ export function RecordSheet({
         editingTx ? (
           <button
             type="button"
-            onClick={handleDelete}
+            onClick={() => void handleDelete()}
             aria-label="删除"
             className="w-8 h-8 rounded-full bg-rose-50 text-rose-500 flex items-center justify-center active:bg-rose-100 cursor-pointer"
           >
@@ -263,8 +266,8 @@ export function RecordSheet({
       }
     >
       <div className="flex flex-col h-full">
-        {/* Segmented control */}
-        <div className="px-4 pt-3 pb-2">
+        {/* Segmented control + Amount row */}
+        <div className="px-4 pt-3 pb-2.5 border-b border-gray-100 space-y-2.5">
           <div className="grid grid-cols-3 bg-gray-100 p-1 rounded-xl">
             {TYPE_TABS.map((t) => (
               <button
@@ -272,46 +275,43 @@ export function RecordSheet({
                 type="button"
                 onClick={() => setType(t.key)}
                 className={`py-1.5 text-sm font-semibold rounded-lg transition-all cursor-pointer ${
-                  type === t.key
-                    ? 'bg-white text-gray-900 shadow-xs'
-                    : 'text-gray-500 active:text-gray-700'
+                  type === t.key ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-500'
                 }`}
               >
                 {t.label}
               </button>
             ))}
           </div>
-        </div>
 
-        {/* Amount display */}
-        <div className="px-5 py-2 flex items-baseline justify-between border-b border-gray-100">
-          <span className="text-xs text-gray-400">
-            {hasOperator && evaluatedCents !== null && evaluatedCents > 0
-              ? `= ${formatMoney(evaluatedCents, settings.currencySymbol)}`
-              : type === 'expense'
-                ? '支出金额'
-                : type === 'income'
-                  ? '收入金额'
-                  : '转账金额'}
-          </span>
-          <div className={`text-3xl font-bold tabular-nums tracking-tight ${amountColor} truncate max-w-[75%]`}>
-            <span className="text-xl font-semibold mr-0.5">{settings.currencySymbol}</span>
-            {displayAmount}
+          <div className="flex items-baseline justify-between px-1">
+            <span className="text-xs text-gray-400">
+              {hasOperator && evaluatedCents !== null && evaluatedCents > 0
+                ? `= ${formatMoney(evaluatedCents, settings.currencySymbol)}`
+                : type === 'expense'
+                  ? '支出'
+                  : type === 'income'
+                    ? '收入'
+                    : '转账'}
+            </span>
+            <div className={`text-[34px] leading-none font-bold tabular-nums tracking-tight ${amountColor} truncate max-w-[78%]`}>
+              <span className="text-xl font-semibold mr-0.5">{settings.currencySymbol}</span>
+              {displayAmount}
+            </div>
           </div>
         </div>
 
-        {/* Quick template strip (when creating a new transaction) */}
+        {/* Quick template strip */}
         {!editingTx && templates.length > 0 && (
-          <div className="px-4 pt-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <div className="px-4 pt-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
             {templates.map((tpl) => (
               <button
                 key={tpl.id}
                 type="button"
                 onClick={() => handleApplyTemplate(tpl)}
-                className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 text-[11px] font-medium active:bg-teal-100 cursor-pointer"
+                className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 text-xs font-medium active:bg-teal-100 cursor-pointer"
               >
                 <span>{tpl.name}</span>
-                <span className="tabular-nums opacity-75">
+                <span className="tabular-nums opacity-70">
                   {settings.currencySymbol}
                   {(tpl.amountCents / 100).toString()}
                 </span>
@@ -320,49 +320,70 @@ export function RecordSheet({
           </div>
         )}
 
-        {/* Category grid or Transfer account picker */}
-        <div className="px-3 py-2.5 flex-1 min-h-[150px] max-h-[200px] overflow-y-auto">
+        {/* Category grid (4 spacious columns) OR Visual transfer account selector */}
+        <div className="px-3.5 py-3 flex-1 min-h-[156px] max-h-[220px] overflow-y-auto">
           {type === 'transfer' ? (
-            <div className="px-2 py-2 space-y-3">
-              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                <div>
-                  <label className="block text-xs text-gray-500 mb-1">转出账户</label>
-                  <select
-                    value={accountId}
-                    onChange={(e) => setAccountId(e.target.value)}
-                    className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm font-medium text-gray-900"
+            <div className="space-y-3 py-1">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs text-gray-500 px-1">
+                  <span>转出账户</span>
+                  <button
+                    type="button"
+                    onClick={swapTransferAccounts}
+                    className="inline-flex items-center gap-1 text-teal-700 font-medium cursor-pointer"
                   >
-                    {accountsWithBalance.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name}
-                      </option>
-                    ))}
-                  </select>
+                    <ArrowLeftRight size={13} />
+                    <span>互换</span>
+                  </button>
                 </div>
-                <div className="mt-5 w-8 h-8 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center">
-                  <ArrowRight size={16} />
-                </div>
-                <div>
-                  <label className="block text-xs text-gray-500 mb-1">转入账户</label>
-                  <select
-                    value={toAccountId}
-                    onChange={(e) => setToAccountId(e.target.value)}
-                    className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm font-medium text-gray-900"
-                  >
-                    {accountsWithBalance.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name}
-                      </option>
-                    ))}
-                  </select>
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                  {accountsWithBalance.map((a) => (
+                    <button
+                      key={a.id}
+                      type="button"
+                      onClick={() => setAccountId(a.id)}
+                      className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border cursor-pointer transition-colors ${
+                        accountId === a.id
+                          ? 'bg-gray-900 text-white border-gray-900'
+                          : 'bg-gray-50 text-gray-700 border-gray-200'
+                      }`}
+                    >
+                      <span
+                        className="w-2 h-2 rounded-full"
+                        style={{ backgroundColor: accountId === a.id ? '#fff' : a.color }}
+                      />
+                      <span>{a.name}</span>
+                    </button>
+                  ))}
                 </div>
               </div>
-              <p className="text-xs text-gray-400">
-                转账仅在账户间划转余额，不计入本月收支统计与预算。
-              </p>
+
+              <div className="space-y-1.5">
+                <div className="text-xs text-gray-500 px-1">转入账户</div>
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                  {accountsWithBalance.map((a) => (
+                    <button
+                      key={a.id}
+                      type="button"
+                      onClick={() => setToAccountId(a.id)}
+                      className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border cursor-pointer transition-colors ${
+                        toAccountId === a.id
+                          ? 'bg-blue-600 text-white border-blue-600'
+                          : 'bg-gray-50 text-gray-700 border-gray-200'
+                      }`}
+                    >
+                      <span
+                        className="w-2 h-2 rounded-full"
+                        style={{ backgroundColor: toAccountId === a.id ? '#fff' : a.color }}
+                      />
+                      <span>{a.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           ) : (
-            <div className="grid grid-cols-5 gap-y-2.5 gap-x-1">
+            <div className="grid grid-cols-4 gap-y-3 gap-x-1.5">
               {visibleCategories.map((cat) => {
                 const selected = cat.id === categoryId;
                 return (
@@ -370,17 +391,13 @@ export function RecordSheet({
                     key={cat.id}
                     type="button"
                     onClick={() => setCategoryId(cat.id)}
-                    className="flex flex-col items-center gap-1 py-1 rounded-xl active:scale-95 transition-transform cursor-pointer"
+                    className={`flex flex-col items-center gap-1.5 py-1.5 rounded-2xl transition-all cursor-pointer ${
+                      selected ? 'bg-teal-50/70' : 'active:bg-gray-50'
+                    }`}
                   >
-                    <div
-                      className={`rounded-2xl transition-all ${
-                        selected ? 'ring-2 ring-offset-2 ring-teal-600' : ''
-                      }`}
-                    >
-                      <IconBadge icon={cat.icon} color={cat.color} size="md" solid={selected} />
-                    </div>
+                    <IconBadge icon={cat.icon} color={cat.color} size="md" solid={selected} />
                     <span
-                      className={`text-[11px] truncate max-w-full px-0.5 ${
+                      className={`text-xs truncate max-w-full px-1 ${
                         selected ? 'font-semibold text-gray-900' : 'text-gray-500'
                       }`}
                     >
@@ -396,35 +413,44 @@ export function RecordSheet({
                     onClose();
                     onManageCategories();
                   }}
-                  className="flex flex-col items-center gap-1 py-1 rounded-xl active:scale-95 transition-transform cursor-pointer"
+                  className="flex flex-col items-center gap-1.5 py-1.5 rounded-2xl active:bg-gray-50 cursor-pointer"
                 >
                   <div className="w-10 h-10 rounded-2xl border border-dashed border-gray-300 text-gray-400 flex items-center justify-center">
                     <Settings2 size={18} />
                   </div>
-                  <span className="text-[11px] text-gray-400">管理</span>
+                  <span className="text-xs text-gray-400">管理</span>
                 </button>
               )}
             </div>
           )}
         </div>
 
-        {/* Metadata bar: Account + Date + Note */}
-        <div className="px-4 py-2 bg-gray-50 border-t border-gray-100 space-y-2">
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
-            {type !== 'transfer' && (
-              <select
-                aria-label="选择账户"
-                value={accountId}
-                onChange={(e) => setAccountId(e.target.value)}
-                className="shrink-0 rounded-full bg-white border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-700"
-              >
-                {accountsWithBalance.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </select>
-            )}
+        {/* Account pills + Date & Note row */}
+        <div className="px-3.5 py-2 bg-gray-50 border-t border-gray-100 space-y-2 shrink-0">
+          {type !== 'transfer' && (
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              {accountsWithBalance.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  onClick={() => setAccountId(a.id)}
+                  className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border cursor-pointer transition-colors ${
+                    accountId === a.id
+                      ? 'bg-gray-900 text-white border-gray-900'
+                      : 'bg-white text-gray-600 border-gray-200'
+                  }`}
+                >
+                  <span
+                    className="w-1.5 h-1.5 rounded-full"
+                    style={{ backgroundColor: accountId === a.id ? '#fff' : a.color }}
+                  />
+                  <span>{a.name}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="flex items-center gap-2">
             <label className="shrink-0 relative inline-flex items-center gap-1 rounded-full bg-white border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-700 cursor-pointer">
               <Calendar size={13} className="text-gray-400" />
               <span>{date === todayStr ? '今天' : date.slice(5)}</span>
@@ -439,26 +465,26 @@ export function RecordSheet({
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="写点备注..."
+              placeholder="备注（可选）"
               maxLength={80}
-              className="flex-1 min-w-[100px] rounded-full bg-white border border-gray-200 px-3 py-1.5 text-xs text-gray-900 placeholder:text-gray-400 outline-none focus:border-teal-500"
+              className="flex-1 min-w-0 rounded-full bg-white border border-gray-200 px-3 py-1.5 text-xs text-gray-900 placeholder:text-gray-400 outline-none focus:border-teal-500"
             />
             {!editingTx && (
               <button
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => void handleSaveAsTemplate()}
-                title="保存为快捷模板"
+                title="存为模板"
                 className="shrink-0 inline-flex items-center gap-1 rounded-full bg-white border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-teal-700 active:bg-teal-50 cursor-pointer"
               >
                 <BookmarkPlus size={13} />
-                <span>存模板</span>
+                <span>模板</span>
               </button>
             )}
           </div>
         </div>
 
-        {/* Custom iOS-style numeric keypad (prevent mousedown blur from swallowing first tap) */}
+        {/* Custom iOS-style numeric keypad */}
         <div
           onMouseDown={(e) => e.preventDefault()}
           className="grid grid-cols-4 gap-1.5 p-2.5 pb-4 bg-gray-100 select-none shrink-0"
@@ -468,7 +494,7 @@ export function RecordSheet({
               key={k}
               type="button"
               onClick={() => handleKey(k)}
-              className="h-12 rounded-xl bg-white text-xl font-semibold text-gray-900 shadow-[0_1px_0_rgba(0,0,0,0.08)] active:bg-gray-200 tabular-nums cursor-pointer"
+              className="h-12.5 rounded-2xl bg-white text-xl font-semibold text-gray-900 shadow-[0_1px_0_rgba(0,0,0,0.06)] active:bg-gray-200 tabular-nums cursor-pointer"
             >
               {k}
             </button>
@@ -478,7 +504,7 @@ export function RecordSheet({
             onClick={() => handleKey('del')}
             onDoubleClick={() => handleKey('clear')}
             aria-label="退格"
-            className="h-12 rounded-xl bg-gray-200/80 text-gray-700 flex items-center justify-center active:bg-gray-300 cursor-pointer"
+            className="h-12.5 rounded-2xl bg-gray-200/80 text-gray-700 flex items-center justify-center active:bg-gray-300 cursor-pointer"
           >
             <Delete size={20} />
           </button>
@@ -488,7 +514,7 @@ export function RecordSheet({
               key={k}
               type="button"
               onClick={() => handleKey(k)}
-              className="h-12 rounded-xl bg-white text-xl font-semibold text-gray-900 shadow-[0_1px_0_rgba(0,0,0,0.08)] active:bg-gray-200 tabular-nums cursor-pointer"
+              className="h-12.5 rounded-2xl bg-white text-xl font-semibold text-gray-900 shadow-[0_1px_0_rgba(0,0,0,0.06)] active:bg-gray-200 tabular-nums cursor-pointer"
             >
               {k}
             </button>
@@ -496,7 +522,7 @@ export function RecordSheet({
           <button
             type="button"
             onClick={() => handleKey('+')}
-            className="h-12 rounded-xl bg-gray-200/80 text-xl font-semibold text-gray-800 active:bg-gray-300 cursor-pointer"
+            className="h-12.5 rounded-2xl bg-gray-200/80 text-xl font-semibold text-gray-800 active:bg-gray-300 cursor-pointer"
           >
             +
           </button>
@@ -506,7 +532,7 @@ export function RecordSheet({
               key={k}
               type="button"
               onClick={() => handleKey(k)}
-              className="h-12 rounded-xl bg-white text-xl font-semibold text-gray-900 shadow-[0_1px_0_rgba(0,0,0,0.08)] active:bg-gray-200 tabular-nums cursor-pointer"
+              className="h-12.5 rounded-2xl bg-white text-xl font-semibold text-gray-900 shadow-[0_1px_0_rgba(0,0,0,0.06)] active:bg-gray-200 tabular-nums cursor-pointer"
             >
               {k}
             </button>
@@ -514,7 +540,7 @@ export function RecordSheet({
           <button
             type="button"
             onClick={() => handleKey('-')}
-            className="h-12 rounded-xl bg-gray-200/80 text-xl font-semibold text-gray-800 active:bg-gray-300 cursor-pointer"
+            className="h-12.5 rounded-2xl bg-gray-200/80 text-xl font-semibold text-gray-800 active:bg-gray-300 cursor-pointer"
           >
             -
           </button>
@@ -522,14 +548,14 @@ export function RecordSheet({
           <button
             type="button"
             onClick={() => handleKey('.')}
-            className="h-12 rounded-xl bg-white text-xl font-semibold text-gray-900 shadow-[0_1px_0_rgba(0,0,0,0.08)] active:bg-gray-200 cursor-pointer"
+            className="h-12.5 rounded-2xl bg-white text-xl font-semibold text-gray-900 shadow-[0_1px_0_rgba(0,0,0,0.06)] active:bg-gray-200 cursor-pointer"
           >
             .
           </button>
           <button
             type="button"
             onClick={() => handleKey('0')}
-            className="h-12 rounded-xl bg-white text-xl font-semibold text-gray-900 shadow-[0_1px_0_rgba(0,0,0,0.08)] active:bg-gray-200 tabular-nums cursor-pointer"
+            className="h-12.5 rounded-2xl bg-white text-xl font-semibold text-gray-900 shadow-[0_1px_0_rgba(0,0,0,0.06)] active:bg-gray-200 tabular-nums cursor-pointer"
           >
             0
           </button>
@@ -537,7 +563,7 @@ export function RecordSheet({
             <button
               type="button"
               onClick={() => handleKey('clear')}
-              className="h-12 rounded-xl bg-white text-sm font-medium text-gray-500 shadow-[0_1px_0_rgba(0,0,0,0.08)] active:bg-gray-200 cursor-pointer"
+              className="h-12.5 rounded-2xl bg-white text-sm font-medium text-gray-500 shadow-[0_1px_0_rgba(0,0,0,0.06)] active:bg-gray-200 cursor-pointer"
             >
               清零
             </button>
@@ -545,8 +571,8 @@ export function RecordSheet({
             <button
               type="button"
               disabled={saving}
-              onClick={() => handleSubmit(true)}
-              className="h-12 rounded-xl bg-white text-sm font-semibold text-teal-700 shadow-[0_1px_0_rgba(0,0,0,0.08)] active:bg-gray-200 cursor-pointer"
+              onClick={() => void handleSubmit(true)}
+              className="h-12.5 rounded-2xl bg-white text-sm font-semibold text-teal-700 shadow-[0_1px_0_rgba(0,0,0,0.06)] active:bg-gray-200 cursor-pointer"
             >
               再记
             </button>
@@ -555,7 +581,7 @@ export function RecordSheet({
             <button
               type="button"
               onClick={handleEvaluateOnly}
-              className="h-12 rounded-xl bg-teal-600 text-xl font-bold text-white shadow-sm active:bg-teal-700 cursor-pointer"
+              className="h-12.5 rounded-2xl bg-teal-600 text-xl font-bold text-white shadow-sm active:bg-teal-700 cursor-pointer"
             >
               =
             </button>
@@ -563,8 +589,8 @@ export function RecordSheet({
             <button
               type="button"
               disabled={saving}
-              onClick={() => handleSubmit(false)}
-              className="h-12 rounded-xl hero-gradient text-base font-semibold text-white shadow-sm active:opacity-90 disabled:opacity-50 cursor-pointer"
+              onClick={() => void handleSubmit(false)}
+              className="h-12.5 rounded-2xl hero-gradient text-base font-semibold text-white shadow-sm active:opacity-90 disabled:opacity-50 cursor-pointer"
             >
               完成
             </button>

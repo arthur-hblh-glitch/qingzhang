@@ -34,17 +34,20 @@ export function TransactionRow({
     <button
       type="button"
       onClick={onClick}
-      className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-gray-50 transition-colors cursor-pointer"
+      className="w-full flex items-center gap-3.5 px-4 py-3.5 text-left active:bg-gray-50 transition-colors cursor-pointer"
     >
       <IconBadge icon={icon} color={color} />
       <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-1.5">
-          <span className="text-[15px] font-medium text-gray-900 truncate">{title}</span>
-          {tx.note && (
-            <span className="text-xs text-gray-400 truncate max-w-[55%]">· {tx.note}</span>
-          )}
+        <div className="text-[15px] font-medium text-gray-900 truncate">
+          {tx.note || title}
         </div>
         <div className="flex items-center gap-1 text-xs text-gray-400 mt-0.5">
+          {tx.note && (
+            <>
+              <span className="text-gray-500 shrink-0">{title}</span>
+              <span>·</span>
+            </>
+          )}
           <span className="truncate">{account?.name ?? '未知账户'}</span>
           {isTransfer && (
             <>
@@ -52,12 +55,10 @@ export function TransactionRow({
               <span className="truncate">{toAccount?.name ?? '未知账户'}</span>
             </>
           )}
-          <span className="mx-0.5">·</span>
-          <span className="tabular-nums">{tx.time}</span>
         </div>
       </div>
       <div
-        className={`text-[15px] font-semibold tabular-nums shrink-0 ${
+        className={`text-[16px] font-semibold tabular-nums shrink-0 ${
           isIncome ? 'text-emerald-600' : isTransfer ? 'text-blue-600' : 'text-gray-900'
         }`}
       >
