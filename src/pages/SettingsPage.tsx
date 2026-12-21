@@ -6,6 +6,7 @@ import {
   Eraser,
   FileSpreadsheet,
   FolderKanban,
+  Info,
   KeyRound,
   LogOut,
   Repeat,
@@ -23,6 +24,7 @@ import {
 import { useMemo, useRef, useState } from 'react';
 import { ModalSheet } from '../components/ModalSheet';
 import { useLedger } from '../context/LedgerContext';
+import { APP_VERSION, CHANGELOG } from '../data/changelog';
 import { changeLocalPassword, type AuthSession } from '../storage/auth';
 import {
   exportTransactionsToCsv,
@@ -72,6 +74,7 @@ export function SettingsPage({
   const csvInputRef = useRef<HTMLInputElement>(null);
   const [installGuideOpen, setInstallGuideOpen] = useState(false);
   const [shortcutModalOpen, setShortcutModalOpen] = useState(false);
+  const [aboutModalOpen, setAboutModalOpen] = useState(false);
   const [pwdModalOpen, setPwdModalOpen] = useState(false);
   const [oldPwd, setOldPwd] = useState('');
   const [newPwd, setNewPwd] = useState('');
@@ -392,8 +395,19 @@ export function SettingsPage({
           </div>
         </div>
 
+        {/* Group 4: About */}
+        <div className="ios-card overflow-hidden">
+          <MenuItem
+            icon={<Info size={18} className="text-teal-600" />}
+            bg="bg-teal-50"
+            title="关于轻账"
+            subtitle={`当前版本 v${APP_VERSION} · 查看全部版本更新记录`}
+            onClick={() => setAboutModalOpen(true)}
+          />
+        </div>
+
         <p className="text-center text-[11px] text-gray-400 px-4">
-          建议定期导出一次 JSON 备份存到 iCloud 云盘，以防更换手机或清理 Safari 数据。
+          轻账 v{APP_VERSION} · 建议定期导出 JSON 备份存到 iCloud 云盘，以防换机或清理浏览器数据。
         </p>
       </div>
 
@@ -471,6 +485,84 @@ export function SettingsPage({
             <Copy size={15} />
             <span>复制示例链接</span>
           </button>
+        </div>
+      </ModalSheet>
+
+      {/* About & Changelog Modal */}
+      <ModalSheet
+        open={aboutModalOpen}
+        onClose={() => setAboutModalOpen(false)}
+        title="关于轻账"
+        maxHeightClass="max-h-[88dvh]"
+        footer={
+          <button
+            type="button"
+            onClick={() => setAboutModalOpen(false)}
+            className="w-full py-3 rounded-xl bg-gray-900 text-white text-sm font-semibold active:opacity-90 cursor-pointer"
+          >
+            知道了
+          </button>
+        }
+      >
+        <div className="space-y-4">
+          <div className="rounded-2xl bg-gray-50 p-4 flex items-center gap-3.5">
+            <div className="w-12 h-12 rounded-2xl hero-gradient text-white text-2xl font-extrabold flex items-center justify-center shrink-0 shadow-sm">
+              ¥
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-base font-bold text-gray-900">轻账</span>
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 tabular-nums">
+                  v{APP_VERSION}
+                </span>
+              </div>
+              <p className="text-xs text-gray-500 mt-0.5">
+                本地离线优先 · iPhone 个人与专项记账 PWA
+              </p>
+            </div>
+          </div>
+
+          <div>
+            <div className="text-xs font-semibold text-gray-500 mb-2.5 px-0.5">
+              版本更新记录（共 {CHANGELOG.length} 个版本）
+            </div>
+            <div className="space-y-2.5">
+              {CHANGELOG.map((rel, idx) => (
+                <div
+                  key={rel.version}
+                  className={`rounded-2xl border p-3.5 ${
+                    idx === 0
+                      ? 'border-teal-200 bg-teal-50/40'
+                      : 'border-gray-100 bg-white'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-sm font-bold text-gray-900 tabular-nums">
+                        v{rel.version}
+                      </span>
+                      {idx === 0 && (
+                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-teal-600 text-white">
+                          当前
+                        </span>
+                      )}
+                      <span className="text-xs font-medium text-gray-600 truncate">
+                        {rel.summary}
+                      </span>
+                    </div>
+                    <span className="text-[11px] text-gray-400 tabular-nums shrink-0">
+                      {rel.date}
+                    </span>
+                  </div>
+                  <ul className="mt-2 space-y-1 text-xs text-gray-600 leading-relaxed list-disc pl-4">
+                    {rel.changes.map((line, i) => (
+                      <li key={i}>{line}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </ModalSheet>
 
