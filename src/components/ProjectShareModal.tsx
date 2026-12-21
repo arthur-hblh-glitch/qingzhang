@@ -1,4 +1,3 @@
-import { formatMoney } from '../utils/format';
 import {
   AlertTriangle,
   Copy,
@@ -11,9 +10,9 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useLedger } from '../context/LedgerContext';
-import type { ProjectBook } from '../types/ledger';
+import type { ProjectBook, ProjectItem } from '../types/ledger';
 import { triggerFileDownload } from '../utils/exportImport';
-import { getTodayString } from '../utils/format';
+import { formatMoney, getTodayString } from '../utils/format';
 import { buildProjectShareText } from '../utils/projects';
 import {
   buildProjectShareUrl,
@@ -28,6 +27,7 @@ interface ProjectShareModalProps {
   open: boolean;
   onClose: () => void;
   project: ProjectBook;
+  filteredItems?: ProjectItem[] | null;
   onPreviewShared?: (payload: SharedProjectPayload) => void;
 }
 
@@ -37,10 +37,12 @@ export function ProjectShareModal({
   open,
   onClose,
   project,
+  filteredItems = null,
   onPreviewShared,
 }: ProjectShareModalProps) {
   const { settings, showToast } = useLedger();
   const [mode, setMode] = useState<ShareMode>('link');
+  const [wholeProject, setWholeProject] = useState(filteredItems === null);
   const [includeDetails, setIncludeDetails] = useState(false);
   const [hideVendor, setHideVendor] = useState(true);
   const [hideNotes, setHideNotes] = useState(true);
@@ -50,28 +52,64 @@ export function ProjectShareModal({
 
   const c = settings.currencySymbol;
 
+  const scopedProject = useMemo<ProjectBook>(() => {
+    if (wholeProject || filteredItems === null) return project;
+    return {
+      ...project,
+      items: filteredItems,
+      budgetCents: 0,
+      note: '',
+      name: `${project.name}（当前筛选）`,
+    };
+  }, [wholeProject, filteredItems, project]);
+
   const payload = useMemo(
     () =>
-      buildSharedProjectPayload(project, {
+      buildSharedProjectPayload(scopedProject, {
         currency: c,
         includeDetails,
-        hideVendor,
-        hideNotes,
+        hideVendor: !includeDetails || hideVendor,
+        hideNotes: !includeDetails || hideNotes,
         hidePending,
       }),
-    [project, c, includeDetails, hideVendor, hideNotes, hidePending],
+    [scopedProject, c, includeDetails, hideVendor, hideNotes, hidePending],
   );
 
+  const itemCount = useMemo(
+    () => payload.stageTotals.reduce((sum, stage) => sum + stage.count, 0),
+    [payload.stageTotals],
+  );
   const imageState = image?.payload === payload ? image : null;
   const shareUrl = useMemo(() => buildProjectShareUrl(payload), [payload]);
+
   const shareText = useMemo(() => {
-    if (!includeDetails) return [
-      `【${project.name}】`, `总计 ${formatMoney(payload.totalCents, c)}`,
-      `已付 ${formatMoney(payload.paidCents, c)}`, `待付 ${formatMoney(payload.pendingCents, c)}`,
-    ].join('\n');
+    if (!includeDetails) {
+      const lines = [
+        `【${payload.name} · 专项汇总】`,
+        `总计：${formatMoney(payload.totalCents, c)}（共 ${itemCount} 项）`,
+        `已付：${formatMoney(payload.paidCents, c)}`,
+      ];
+      if (payload.pendingCents > 0) {
+        lines.push(`待付/尾款：${formatMoney(payload.pendingCents, c)}`);
+      }
+      if (payload.budgetCents > 0) {
+        lines.push(
+          `总预算：${formatMoney(payload.budgetCents, c)}（已占 ${Math.round((payload.totalCents / payload.budgetCents) * 100)}%）`,
+        );
+      }
+      if (payload.stageTotals.length > 0) {
+        lines.push('', '各阶段汇总：');
+        for (const st of payload.stageTotals) {
+          const pct = payload.totalCents > 0 ? Math.round((st.totalCents / payload.totalCents) * 100) : 0;
+          lines.push(`· ${st.stage}：${formatMoney(st.totalCents, c)}（${pct}%，${st.count}项）`);
+        }
+      }
+      lines.push('', '由轻账 PWA 生成');
+      return lines.join('\n');
+    }
     const filtered: ProjectBook = {
-      ...project,
-      items: (hidePending ? project.items.filter((i) => i.status !== 'pending') : project.items).map(
+      ...scopedProject,
+      items: (hidePending ? scopedProject.items.filter((i) => i.status !== 'pending') : scopedProject.items).map(
         (i) => ({
           ...i,
           vendor: hideVendor ? undefined : i.vendor,
@@ -80,12 +118,12 @@ export function ProjectShareModal({
       ),
     };
     return buildProjectShareText(filtered, c);
-  }, [project, c, hidePending, hideVendor, hideNotes, includeDetails, payload]);
+  }, [scopedProject, c, hidePending, hideVendor, hideNotes, includeDetails, payload, itemCount]);
 
   const isUrlTooLong = shareUrl.length > MAX_PROJECT_SHARE_URL_LENGTH;
 
   useEffect(() => {
-    if (!open || mode !== 'image') return;
+    if (!open || mode !== 'image' || itemCount === 0) return;
     let cancelled = false;
     setRendering(true);
     renderProjectShareCardPng(payload)
@@ -101,7 +139,7 @@ export function ProjectShareModal({
     return () => {
       cancelled = true;
     };
-  }, [open, mode, payload, showToast]);
+  }, [open, mode, itemCount, payload, showToast]);
 
   const copyText = async (text: string, label: string) => {
     try {
@@ -124,8 +162,8 @@ export function ProjectShareModal({
     if (navigator.share) {
       try {
         await navigator.share({
-          title: `${project.name} · 专项花费`,
-          text: `查看「${project.name}」花费清单（无需登录，只读）`,
+          title: `${scopedProject.name} · 专项花费`,
+          text: `查看「${scopedProject.name}」花费清单（无需登录，只读）`,
           url: shareUrl,
         });
         return;
@@ -138,11 +176,11 @@ export function ProjectShareModal({
 
   const handleNativeShareImage = async () => {
     if (!imageState) return;
-    const filename = `${project.name}-${getTodayString()}.png`;
+    const filename = `${scopedProject.name}-${getTodayString()}.png`;
     const file = new File([imageState.blob], filename, { type: 'image/png' });
     if (navigator.share && navigator.canShare?.({ files: [file] })) {
       try {
-        await navigator.share({ title: `${project.name} · 专项花费`, files: [file] });
+        await navigator.share({ title: `${scopedProject.name} · 专项花费`, files: [file] });
         return;
       } catch (error) {
         if (error instanceof DOMException && error.name === 'AbortError') return;
@@ -178,11 +216,36 @@ export function ProjectShareModal({
           })}
         </div>
 
+        {filteredItems !== null && (
+          <div className="grid grid-cols-2 bg-gray-100 p-1 rounded-xl">
+            <button
+              type="button"
+              onClick={() => setWholeProject(false)}
+              className={`py-1.5 text-xs font-semibold rounded-lg cursor-pointer ${
+                !wholeProject ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-500'
+              }`}
+            >
+              当前筛选 ({filteredItems.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setWholeProject(true)}
+              className={`py-1.5 text-xs font-semibold rounded-lg cursor-pointer ${
+                wholeProject ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-500'
+              }`}
+            >
+              整个专项 ({project.items.length})
+            </button>
+          </div>
+        )}
+
         <p className="rounded-xl bg-teal-50 p-3 text-xs text-teal-900 leading-relaxed">
-          {payload.stageTotals.reduce((sum, stage) => sum + stage.count, 0)} 项 · 合计 {formatMoney(payload.totalCents, c)}
+          <strong>{wholeProject || filteredItems === null ? '整个专项' : '当前筛选'}</strong> · {itemCount} 项 · 合计{' '}
+          {formatMoney(payload.totalCents, c)}
           {includeDetails ? ' · 含逐笔明细' : ' · 仅汇总'}
-          {mode === 'link' && <span className="block">拿到链接的人都能查看这份快照。</span>}
+          {mode === 'link' && <span className="block mt-0.5 opacity-80">拿到链接的人都能查看这份快照，请核对分享范围。</span>}
         </p>
+
         <div className="rounded-2xl bg-gray-50 p-3.5 grid grid-cols-2 gap-2 text-xs text-gray-700">
           <label className="flex items-center gap-2 cursor-pointer">
             <input
@@ -193,19 +256,21 @@ export function ProjectShareModal({
             />
             <span>包含逐笔明细</span>
           </label>
-          <label className="flex items-center gap-2 cursor-pointer">
+          <label className={`flex items-center gap-2 ${includeDetails ? 'cursor-pointer' : 'opacity-50'}`}>
             <input
               type="checkbox"
-              checked={hideVendor}
+              disabled={!includeDetails}
+              checked={!includeDetails || hideVendor}
               onChange={(e) => setHideVendor(e.target.checked)}
               className="accent-teal-600 w-4 h-4 rounded"
             />
             <span>隐藏商家/品牌</span>
           </label>
-          <label className="flex items-center gap-2 cursor-pointer">
+          <label className={`flex items-center gap-2 ${includeDetails ? 'cursor-pointer' : 'opacity-50'}`}>
             <input
               type="checkbox"
-              checked={hideNotes}
+              disabled={!includeDetails}
+              checked={!includeDetails || hideNotes}
               onChange={(e) => setHideNotes(e.target.checked)}
               className="accent-teal-600 w-4 h-4 rounded"
             />
@@ -222,7 +287,13 @@ export function ProjectShareModal({
           </label>
         </div>
 
-        {mode === 'link' && (
+        {itemCount === 0 && (
+          <p className="text-sm text-center text-gray-500 py-4">
+            当前范围没有可分享的花费，请取消「隐藏待付项」或切换分享范围。
+          </p>
+        )}
+
+        {itemCount > 0 && mode === 'link' && (
           <div className="space-y-3">
             <div className="rounded-2xl border border-gray-200 p-3 bg-white">
               <div className="flex items-start justify-between gap-2 text-xs text-gray-500 mb-1.5">
@@ -278,13 +349,13 @@ export function ProjectShareModal({
           </div>
         )}
 
-        {mode === 'image' && (
+        {itemCount > 0 && mode === 'image' && (
           <div className="space-y-3">
             <div className="rounded-2xl bg-gray-100 p-2 flex items-center justify-center min-h-[240px] max-h-[380px] overflow-y-auto">
               {rendering ? (
                 <span className="text-sm text-gray-400">正在生成高清专项长图...</span>
               ) : imageState ? (
-                <img src={imageState.dataUrl} alt={project.name} className="w-full rounded-xl shadow-sm" />
+                <img src={imageState.dataUrl} alt={scopedProject.name} className="w-full rounded-xl shadow-sm" />
               ) : (
                 <span className="text-sm text-gray-400">未能生成图片</span>
               )}
@@ -298,7 +369,7 @@ export function ProjectShareModal({
                 disabled={!imageState}
                 onClick={() => {
                   if (!imageState) return;
-                  triggerFileDownload(imageState.blob, `${project.name}-${getTodayString()}.png`, 'image/png');
+                  triggerFileDownload(imageState.blob, `${scopedProject.name}-${getTodayString()}.png`, 'image/png');
                   showToast('已开始下载图片', 'success');
                 }}
                 className="flex items-center justify-center gap-1.5 py-3 rounded-xl bg-gray-100 text-gray-900 text-sm font-semibold active:bg-gray-200 disabled:opacity-50 cursor-pointer"
@@ -319,7 +390,7 @@ export function ProjectShareModal({
           </div>
         )}
 
-        {mode === 'text' && (
+        {itemCount > 0 && mode === 'text' && (
           <div className="space-y-3">
             <pre className="whitespace-pre-wrap font-sans text-xs leading-relaxed text-gray-700 bg-gray-50 border border-gray-200 rounded-2xl p-3.5 max-h-64 overflow-y-auto">
               {shareText}

@@ -67,13 +67,21 @@ export function ProjectItemModal({
 
   const [rows, setRows] = useState<PaymentRow[]>([]);
   const saving = useRef(false);
+  const initKeyRef = useRef<string | null>(null);
   const hasPayments = Boolean(editing && (editing.status !== 'pending' || linkedIds(editing).length));
   const legacyConflict = editing && !editing.payments && editing.linkedTransactionId &&
     transactions.some(tx => tx.id === editing.linkedTransactionId &&
       (tx.amountCents !== (editing.status === 'paid' ? editing.amountCents : editing.paidCents) || tx.date !== editing.date));
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      initKeyRef.current = null;
+      return;
+    }
+    const key = `${project.id}:${editing?.id ?? 'new'}:${focusTx ?? ''}:${defaultStage ?? ''}`;
+    if (initKeyRef.current === key) return;
+    initKeyRef.current = key;
+
     const defaultCat =
       expenseCategories.find((c) => c.id === preset?.suggestedCategoryId)?.id ??
       expenseCategories[0]?.id ??
@@ -123,7 +131,7 @@ export function ProjectItemModal({
       setSyncCategoryId(defaultCat);
       setMoreOpen(false);
     }
-  }, [open, editing, defaultStage, project.stages, preset, expenseCategories, accountsWithBalance, transactions]);
+  }, [open, project.id, editing, focusTx, defaultStage, project.stages, preset, expenseCategories, accountsWithBalance, transactions]);
 
   const computedTotalCents = useMemo(() => {
     if (pricingMode === 'unit') {

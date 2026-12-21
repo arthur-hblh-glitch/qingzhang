@@ -170,7 +170,7 @@ export function ProjectsPage({ actions, onSwitchToLedger, onPreviewSharedProject
               <button
                 type="button"
                 onClick={() => {
-                  if (filteredItems.length === 0) return showToast('当前没有可分享的花费');
+                  if (activeProject.items.length === 0) return showToast('当前没有可分享的花费');
                   if (!hidden || window.confirm('分享内容会显示真实金额，继续预览吗？')) setShareModalOpen(true);
                 }}
                 aria-label="分享清单"
@@ -404,10 +404,8 @@ export function ProjectsPage({ actions, onSwitchToLedger, onPreviewSharedProject
         {shareModalOpen && <ProjectShareModal
           open
           onClose={() => setShareModalOpen(false)}
-          project={scoped ? {
-            ...activeProject, items: filteredItems, budgetCents: 0, note: '',
-            name: activeProject.name + '（当前筛选）',
-          } : activeProject}
+          project={activeProject}
+          filteredItems={scoped ? filteredItems : null}
           onPreviewShared={onPreviewSharedProject}
         />}
       </div>

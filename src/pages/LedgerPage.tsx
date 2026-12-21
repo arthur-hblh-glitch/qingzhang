@@ -378,23 +378,34 @@ export function LedgerPage({
             </p>
             <div className="flex flex-col gap-2.5 mt-5 max-w-[240px] mx-auto">
               {hasFilters ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTypeFilter('all');
-                    setAccountFilter('all');
-                    setQuery('');
-                    setSelectedDate(null);
-                  }}
-                  className="w-full py-2.5 rounded-full bg-gray-900 text-white text-xs font-semibold cursor-pointer"
-                >
-                  重置筛选
-                </button>
+                <>
+                  {selectedDate && selectedDate.startsWith(`${month}-`) && (
+                    <button
+                      type="button"
+                      onClick={() => onAdd(selectedDate)}
+                      className="w-full py-3 rounded-full hero-gradient text-white text-sm font-semibold shadow-sm active:opacity-90 cursor-pointer"
+                    >
+                      给 {selectedDate.slice(5)} 记一笔
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTypeFilter('all');
+                      setAccountFilter('all');
+                      setQuery('');
+                      setSelectedDate(null);
+                    }}
+                    className="w-full py-2.5 rounded-full bg-gray-900 text-white text-xs font-semibold cursor-pointer"
+                  >
+                    重置筛选
+                  </button>
+                </>
               ) : (
                 <>
                   <button
                     type="button"
-                    onClick={() => onAdd(selectedDate?.startsWith(month + '-') ? selectedDate : undefined)}
+                    onClick={() => onAdd()}
                     className="w-full py-3 rounded-full hero-gradient text-white text-sm font-semibold shadow-sm active:opacity-90 cursor-pointer"
                   >
                     记一笔

@@ -18,7 +18,7 @@ interface AuthScreenProps {
 export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
   const [users] = useState<LocalUser[]>(() => loadLocalUsers());
   const [showForm, setShowForm] = useState(users.length > 0);
-  const [mode, setMode] = useState<'login' | 'register'>(() => (loadLocalUsers().length > 0 ? 'login' : 'register'));
+  const [mode, setMode] = useState<'login' | 'register'>(() => (users.length > 0 ? 'login' : 'register'));
   const [username, setUsername] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [password, setPassword] = useState('');
