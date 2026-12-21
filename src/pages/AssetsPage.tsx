@@ -23,7 +23,7 @@ import {
   filterTransactionsByMonth,
   type AccountWithBalance,
 } from '../utils/calculations';
-import { formatMoney, formatMonthLabel, parseYuanToCents } from '../utils/format';
+import { budgetPercent, formatMoney, formatMonthLabel, parseYuanToCents } from '../utils/format';
 import { ACCOUNT_ICON_KEYS, IconBadge } from '../utils/icons';
 
 interface AssetsPageProps {
@@ -71,6 +71,8 @@ export function AssetsPage({
 
   const c = settings.currencySymbol;
   const hidden = settings.hideAmounts;
+  const unchecked = accountsWithBalance.find(a =>
+    a.includeInTotal && a.type !== 'credit' && a.initialBalanceCents === 0 && a.balanceCents < 0);
   const netWorth = useMemo(() => computeNetWorth(accountsWithBalance), [accountsWithBalance]);
   const monthTxs = useMemo(() => filterTransactionsByMonth(transactions, month), [transactions, month]);
   const summary = useMemo(() => computeMonthlySummary(monthTxs), [monthTxs]);
@@ -228,13 +230,21 @@ export function AssetsPage({
               </div>
             </div>
             <div>
-              <span className="text-white/75">总负债</span>
+              <span className="text-white/75">{unchecked ? '负余额合计' : '总负债'}</span>
               <div className="text-sm font-semibold tabular-nums mt-0.5">
                 {formatMoney(netWorth.totalLiabilitiesCents, c, false, hidden)}
               </div>
             </div>
           </div>
         </div>
+
+        {unchecked && !hidden && (
+          <button type="button" onClick={() => openEditAccount(unchecked)}
+            className="ios-card w-full p-4 text-left text-xs leading-relaxed text-gray-600">
+            <strong className="block text-sm text-teal-700">核对「{unchecked.name}」余额 ›</strong>
+            这个账户从零开始记账，负余额可能来自未填写的期初余额。点此校准当前余额。
+          </button>
+        )}
 
         {/* Monthly budget card */}
         <div className="ios-card p-4">
@@ -309,7 +319,7 @@ export function AssetsPage({
               </div>
 
               <div className="flex items-center justify-between text-xs text-gray-500">
-                <span className="tabular-nums">已用 {Math.round(budgetProgress.ratio * 100)}%</span>
+                <span className="tabular-nums">已用 {budgetPercent(budgetProgress.ratio)}</span>
                 {budgetProgress.daysLeft > 0 && budgetProgress.remainingCents > 0 ? (
                   <span className="tabular-nums">
                     剩 {budgetProgress.daysLeft} 天，日均可用{' '}

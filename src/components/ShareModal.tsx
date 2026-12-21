@@ -10,10 +10,10 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useLedger } from '../context/LedgerContext';
-import type { SharedPayload } from '../types/ledger';
+import type { SharedPayload, Transaction } from '../types/ledger';
 import { filterTransactionsByMonth, getEffectiveMonthlyBudget } from '../utils/calculations';
 import { triggerFileDownload } from '../utils/exportImport';
-import { formatMonthLabel } from '../utils/format';
+import { formatMoney, formatMonthLabel } from '../utils/format';
 import {
   buildSharedPayload,
   buildShareTextSummary,
@@ -27,58 +27,59 @@ interface ShareModalProps {
   open: boolean;
   onClose: () => void;
   month: string;
+  filtered: Transaction[] | null;
   onPreviewShared?: (payload: SharedPayload) => void;
 }
 
 type ShareMode = 'link' | 'image' | 'text';
 
-export function ShareModal({ open, onClose, month, onPreviewShared }: ShareModalProps) {
+export function ShareModal({ open, onClose, month, filtered, onPreviewShared }: ShareModalProps) {
   const { transactions, categories, accounts, budget, settings, showToast } = useLedger();
   const [mode, setMode] = useState<ShareMode>('link');
-  const [title, setTitle] = useState('');
-  const [includeDetails, setIncludeDetails] = useState(true);
+  const [wholeMonth, setWholeMonth] = useState(filtered === null);
+  const [title, setTitle] = useState(`${formatMonthLabel(month)}${filtered ? '筛选' : ''}账单`);
+  const [includeDetails, setIncludeDetails] = useState(false);
   const [hideAccountNames, setHideAccountNames] = useState(true);
-  const [hideNotes, setHideNotes] = useState(false);
+  const [hideNotes, setHideNotes] = useState(true);
   const [includeTransfers, setIncludeTransfers] = useState(false);
-  const [imageState, setImageState] = useState<{ dataUrl: string; blob: Blob } | null>(null);
+  const [image, setImage] = useState<{ dataUrl: string; blob: Blob; payload: object } | null>(null);
   const [rendering, setRendering] = useState(false);
 
-  useEffect(() => {
-    if (open) {
-      setTitle(`${formatMonthLabel(month)}账单`);
-      setImageState(null);
-    }
-  }, [open, month]);
-
-  const monthTxs = useMemo(() => filterTransactionsByMonth(transactions, month), [transactions, month]);
+  const scoped = useMemo(() => wholeMonth ? filterTransactionsByMonth(transactions, month) : filtered ?? [],
+    [wholeMonth, transactions, month, filtered]);
+  const withDetails = includeDetails && mode !== 'text';
+  const withTransfers = withDetails && includeTransfers;
+  const count = scoped.filter(tx => withTransfers || tx.type !== 'transfer').length;
 
   const payload = useMemo(
     () =>
-      buildSharedPayload(monthTxs, categories, accounts, {
+      buildSharedPayload(scoped, categories, accounts, {
         title,
         month,
         currency: settings.currencySymbol,
-        budgetCents: getEffectiveMonthlyBudget(budget, month),
-        includeDetails,
+        budgetCents: wholeMonth ? getEffectiveMonthlyBudget(budget, month) : 0,
+        includeDetails: withDetails,
         hideAccountNames,
         hideNotes,
-        includeTransfers,
+        includeTransfers: withTransfers,
       }),
     [
-      monthTxs,
+      scoped,
+      wholeMonth,
       categories,
       accounts,
       title,
       month,
       settings.currencySymbol,
       budget,
-      includeDetails,
+      withDetails,
       hideAccountNames,
       hideNotes,
-      includeTransfers,
+      withTransfers,
     ],
   );
 
+  const imageState = image?.payload === payload ? image : null;
   const shareUrl = useMemo(() => buildShareUrl(payload), [payload]);
   const shareText = useMemo(() => buildShareTextSummary(payload), [payload]);
   const isUrlTooLong = shareUrl.length > MAX_RECOMMENDED_URL_LENGTH;
@@ -89,7 +90,7 @@ export function ShareModal({ open, onClose, month, onPreviewShared }: ShareModal
     setRendering(true);
     renderShareCardPng(payload)
       .then((res) => {
-        if (!cancelled) setImageState(res);
+        if (!cancelled) setImage({ ...res, payload });
       })
       .catch(() => {
         if (!cancelled) showToast('生成账单图片失败', 'error');
@@ -124,8 +125,8 @@ export function ShareModal({ open, onClose, month, onPreviewShared }: ShareModal
       try {
         await navigator.share({ title: payload.title, text: `查看我的${payload.title}`, url: shareUrl });
         return;
-      } catch {
-        // User cancelled or unsupported
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return;
       }
     }
     await copyText(shareUrl, '只读分享链接');
@@ -138,8 +139,8 @@ export function ShareModal({ open, onClose, month, onPreviewShared }: ShareModal
       try {
         await navigator.share({ title: payload.title, files: [file] });
         return;
-      } catch {
-        // Cancelled
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return;
       }
     }
     triggerFileDownload(imageState.blob, `轻账-${month}.png`, 'image/png');
@@ -173,6 +174,29 @@ export function ShareModal({ open, onClose, month, onPreviewShared }: ShareModal
           })}
         </div>
 
+        {filtered !== null && (
+          <div className="grid grid-cols-2 gap-2">
+            {[false, true].map(full => (
+              <button key={String(full)} type="button" aria-pressed={wholeMonth === full}
+                className={`rounded-xl py-2 text-xs font-semibold border ${wholeMonth === full ? 'bg-teal-50 border-teal-600 text-teal-800' : 'border-gray-200 text-gray-600'}`}
+                onClick={() => {
+                  setWholeMonth(full);
+                  setTitle(`${formatMonthLabel(month)}${full ? '' : '筛选'}账单`);
+                  setIncludeDetails(false);
+                  setHideNotes(true);
+                  setHideAccountNames(true);
+                  setIncludeTransfers(false);
+                }}>
+                {full ? '整月全部账户' : '当前筛选'}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="rounded-xl bg-teal-50 text-teal-900 text-xs p-3 leading-relaxed">
+          <strong>{wholeMonth ? '整月全部账户' : '当前筛选'} · {count} 笔 · {withDetails ? '含明细' : '仅汇总'}</strong>
+          <div>支出 {formatMoney(payload.expenseCents, payload.currency)}　收入 {formatMoney(payload.incomeCents, payload.currency)}</div>
+          {mode === 'link' && <p>拿到链接的人都能查看这份快照，请核对分享范围。</p>}
+        </div>
         {/* Title & Privacy options */}
         <div className="rounded-2xl bg-gray-50 p-3.5 space-y-3">
           <div>
@@ -185,7 +209,7 @@ export function ShareModal({ open, onClose, month, onPreviewShared }: ShareModal
               className="w-full rounded-xl bg-white border border-gray-200 px-3 py-2 text-sm text-gray-900 outline-none focus:border-teal-500"
             />
           </div>
-          <div className="grid grid-cols-2 gap-2 text-xs text-gray-700">
+          {mode !== 'text' && <div className="grid grid-cols-2 gap-2 text-xs text-gray-700">
             <label className="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
@@ -198,7 +222,8 @@ export function ShareModal({ open, onClose, month, onPreviewShared }: ShareModal
             <label className="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
-                checked={hideAccountNames}
+                disabled={!includeDetails}
+                checked={!includeDetails || hideAccountNames}
                 onChange={(e) => setHideAccountNames(e.target.checked)}
                 className="accent-teal-600 w-4 h-4 rounded"
               />
@@ -207,7 +232,8 @@ export function ShareModal({ open, onClose, month, onPreviewShared }: ShareModal
             <label className="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
-                checked={hideNotes}
+                disabled={!includeDetails}
+                checked={!includeDetails || hideNotes}
                 onChange={(e) => setHideNotes(e.target.checked)}
                 className="accent-teal-600 w-4 h-4 rounded"
               />
@@ -216,17 +242,19 @@ export function ShareModal({ open, onClose, month, onPreviewShared }: ShareModal
             <label className="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
-                checked={includeTransfers}
+                disabled={!includeDetails}
+                checked={withTransfers}
                 onChange={(e) => setIncludeTransfers(e.target.checked)}
                 className="accent-teal-600 w-4 h-4 rounded"
               />
               <span>包含转账记录</span>
             </label>
-          </div>
+          </div>}
         </div>
 
+        {count === 0 && <p className="text-sm text-center text-gray-600">当前范围没有可分享的收支。转账需开启逐笔明细和转账记录。</p>}
         {/* Content by mode */}
-        {mode === 'link' && (
+        {count > 0 && mode === 'link' && (
           <div className="space-y-3">
             <div className="rounded-2xl border border-gray-200 p-3 bg-white">
               <div className="flex items-start justify-between gap-2 text-xs text-gray-500 mb-1.5">
@@ -282,7 +310,7 @@ export function ShareModal({ open, onClose, month, onPreviewShared }: ShareModal
           </div>
         )}
 
-        {mode === 'image' && (
+        {count > 0 && mode === 'image' && (
           <div className="space-y-3">
             <div className="rounded-2xl bg-gray-100 p-2 flex items-center justify-center min-h-[240px] max-h-[380px] overflow-y-auto">
               {rendering ? (
@@ -327,7 +355,7 @@ export function ShareModal({ open, onClose, month, onPreviewShared }: ShareModal
           </div>
         )}
 
-        {mode === 'text' && (
+        {count > 0 && mode === 'text' && (
           <div className="space-y-3">
             <pre className="whitespace-pre-wrap font-sans text-xs leading-relaxed text-gray-700 bg-gray-50 border border-gray-200 rounded-2xl p-3.5 max-h-64 overflow-y-auto">
               {shareText}

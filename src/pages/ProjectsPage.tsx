@@ -12,12 +12,13 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useImperativeHandle, type Ref } from 'react';
 import { ProjectFormModal } from '../components/ProjectFormModal';
 import { ProjectItemModal } from '../components/ProjectItemModal';
 import { ProjectShareModal } from '../components/ProjectShareModal';
 import { useLedger } from '../context/LedgerContext';
 import type { ProjectBook, ProjectItem, ProjectItemStatus, ProjectTemplateKey } from '../types/ledger';
+import { linkedIds } from '../utils/payments';
 import { triggerFileDownload } from '../utils/exportImport';
 import { formatMoney, getTodayString } from '../utils/format';
 import { IconBadge } from '../utils/icons';
@@ -31,6 +32,7 @@ import {
 import type { SharedProjectPayload } from '../utils/projectShare';
 
 interface ProjectsPageProps {
+  actions: Ref<{ add: () => void }>;
   onSwitchToLedger: () => void;
   onPreviewSharedProject?: (payload: SharedProjectPayload) => void;
 }
@@ -41,7 +43,7 @@ const STATUS_BADGE_CLASS: Record<ProjectItemStatus, string> = {
   pending: 'bg-rose-50 text-rose-600',
 };
 
-export function ProjectsPage({ onSwitchToLedger, onPreviewSharedProject }: ProjectsPageProps) {
+export function ProjectsPage({ actions, onSwitchToLedger, onPreviewSharedProject }: ProjectsPageProps) {
   const { projects, settings, loadSampleProject, showToast } = useLedger();
 
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
@@ -77,7 +79,8 @@ export function ProjectsPage({ onSwitchToLedger, onPreviewSharedProject }: Proje
     return [...activeProject.items]
       .filter((item) => {
         if (stageFilter !== 'all' && item.stage !== stageFilter) return false;
-        if (statusFilter !== 'all' && item.status !== statusFilter) return false;
+        if (statusFilter === 'pending' ? !getItemPendingCents(item) :
+          statusFilter !== 'all' && item.status !== statusFilter) return false;
         if (q) {
           return (
             item.name.toLowerCase().includes(q) ||
@@ -108,8 +111,16 @@ export function ProjectsPage({ onSwitchToLedger, onPreviewSharedProject }: Proje
     showToast('已导出 CSV 表格', 'success');
   };
 
+  const add = () => {
+    if (!activeProject) return openCreateProject();
+    setEditingItem(null);
+    setItemModalOpen(true);
+  };
+  useImperativeHandle(actions, () => ({ add }));
+
   // Detail view for a selected project
   if (activeProject && activeSummary) {
+    const scoped = stageFilter !== 'all' || statusFilter !== 'all' || query.trim() !== '';
     const isOver = activeProject.budgetCents > 0 && activeSummary.budgetRatio > 1;
     const isWarn = activeProject.budgetCents > 0 && !isOver && activeSummary.budgetRatio >= 0.8;
 
@@ -158,7 +169,10 @@ export function ProjectsPage({ onSwitchToLedger, onPreviewSharedProject }: Proje
               </button>
               <button
                 type="button"
-                onClick={() => setShareModalOpen(true)}
+                onClick={() => {
+                  if (filteredItems.length === 0) return showToast('当前没有可分享的花费');
+                  if (!hidden || window.confirm('分享内容会显示真实金额，继续预览吗？')) setShareModalOpen(true);
+                }}
                 aria-label="分享清单"
                 className="w-8.5 h-8.5 rounded-full bg-black/15 flex items-center justify-center active:bg-black/25 cursor-pointer"
               >
@@ -254,7 +268,7 @@ export function ProjectsPage({ onSwitchToLedger, onPreviewSharedProject }: Proje
               { key: 'all' as const, label: '全部' },
               { key: 'paid' as const, label: '已付' },
               { key: 'deposit' as const, label: '定金' },
-              { key: 'pending' as const, label: '待付' },
+              { key: 'pending' as const, label: '未付清' },
             ].map((s) => (
               <button
                 key={s.key}
@@ -312,7 +326,7 @@ export function ProjectsPage({ onSwitchToLedger, onPreviewSharedProject }: Proje
           ) : (
             <div className="ios-card divide-y divide-gray-100 overflow-hidden">
               {filteredItems.map((item) => {
-                const spec = formatQuantitySpec(item, c);
+                const spec = hidden ? null : formatQuantitySpec(item, c);
                 const pending = getItemPendingCents(item);
                 return (
                   <button
@@ -331,7 +345,7 @@ export function ProjectsPage({ onSwitchToLedger, onPreviewSharedProject }: Proje
                           <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md ${STATUS_BADGE_CLASS[item.status]}`}>
                             {STATUS_LABELS[item.status]}
                           </span>
-                          {item.linkedTransactionId && (
+                          {linkedIds(item).length > 0 && (
                             <Link2 size={12} className="text-teal-600 shrink-0" />
                           )}
                         </div>
@@ -363,10 +377,7 @@ export function ProjectsPage({ onSwitchToLedger, onPreviewSharedProject }: Proje
         <div className="fixed bottom-20 left-1/2 -translate-x-1/2 w-full max-w-[480px] px-4 pointer-events-none z-20 pb-safe">
           <button
             type="button"
-            onClick={() => {
-              setEditingItem(null);
-              setItemModalOpen(true);
-            }}
+            onClick={add}
             className="pointer-events-auto w-full flex items-center justify-center gap-1.5 py-3.5 rounded-2xl hero-gradient text-white text-sm font-semibold shadow-lg shadow-teal-900/20 active:scale-[0.99] transition-transform cursor-pointer"
           >
             <Plus size={18} />
@@ -390,12 +401,15 @@ export function ProjectsPage({ onSwitchToLedger, onPreviewSharedProject }: Proje
           onDeleted={() => setActiveProjectId(null)}
         />
 
-        <ProjectShareModal
-          open={shareModalOpen}
+        {shareModalOpen && <ProjectShareModal
+          open
           onClose={() => setShareModalOpen(false)}
-          project={activeProject}
+          project={scoped ? {
+            ...activeProject, items: filteredItems, budgetCents: 0, note: '',
+            name: activeProject.name + '（当前筛选）',
+          } : activeProject}
           onPreviewShared={onPreviewSharedProject}
-        />
+        />}
       </div>
     );
   }
@@ -432,7 +446,7 @@ export function ProjectsPage({ onSwitchToLedger, onPreviewSharedProject }: Proje
 
         <div className="mt-4">
           <h1 className="text-xl font-bold">专项账本</h1>
-          <p className="text-xs text-white/80 mt-0.5">装修、旅行、搬家等独立清单，不影响月度预算</p>
+          <p className="text-xs text-white/80 mt-0.5">默认独立记账，开启同步后已付款计入日常支出</p>
         </div>
       </div>
 
@@ -450,7 +464,7 @@ export function ProjectsPage({ onSwitchToLedger, onPreviewSharedProject }: Proje
                 onClick={() => openCreateProject('renovation')}
                 className="w-full py-3 rounded-full hero-gradient text-white text-sm font-semibold shadow-sm active:opacity-90 cursor-pointer"
               >
-                新建装修账本
+                新建专项账本
               </button>
               <button
                 type="button"

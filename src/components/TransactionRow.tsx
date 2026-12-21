@@ -39,10 +39,10 @@ export function TransactionRow({
       <IconBadge icon={icon} color={color} />
       <div className="flex-1 min-w-0">
         <div className="text-[15px] font-medium text-gray-900 truncate">
-          {tx.note || title}
+          {hideAmounts ? title : tx.note || title}
         </div>
         <div className="flex items-center gap-1 text-xs text-gray-400 mt-0.5">
-          {tx.note && (
+          {!hideAmounts && tx.note && (
             <>
               <span className="text-gray-500 shrink-0">{title}</span>
               <span>·</span>

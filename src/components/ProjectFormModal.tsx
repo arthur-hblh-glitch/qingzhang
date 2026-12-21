@@ -113,7 +113,7 @@ export function ProjectFormModal({
 
   const handleDelete = async () => {
     if (!editing) return;
-    if (!window.confirm(`确定删除专项账本「${editing.name}」及其全部 ${editing.items.length} 条记录吗？此操作无法撤销。`)) {
+    if (!window.confirm(`确定删除专项账本「${editing.name}」及其全部 ${editing.items.length} 条记录吗？已同步的日常支出会保留。此操作无法撤销。`)) {
       return;
     }
     await deleteProject(editing.id);
@@ -176,7 +176,7 @@ export function ProjectFormModal({
                   >
                     <IconBadge icon={p.icon} color={p.color} size="sm" solid={selected} />
                     <span className={`text-[10px] truncate max-w-full px-1 ${selected ? 'font-semibold text-gray-900' : 'text-gray-500'}`}>
-                      {p.label.slice(0, 4)}
+                      {p.key === 'custom' ? '自定义' : p.label}
                     </span>
                   </button>
                 );
@@ -279,7 +279,7 @@ export function ProjectFormModal({
             type="text"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="例如：95㎡ 三房两厅，半包"
+            placeholder={templateKey === 'travel' ? '例如：两人出游，五天四晚' : templateKey === 'renovation' ? '例如：95㎡ 三房两厅，半包' : '填写专项说明（可选）'}
             maxLength={60}
             className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs outline-none focus:border-teal-500 focus:bg-white"
           />

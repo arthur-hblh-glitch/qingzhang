@@ -108,7 +108,16 @@ export type ProjectItemStatus = 'paid' | 'deposit' | 'pending';
 
 export type ProjectTemplateKey = 'renovation' | 'travel' | 'wedding' | 'moving' | 'custom';
 
+export interface ProjectPayment {
+  id: string;
+  amountCents: number;
+  date: string;
+  linkedTransactionId?: string;
+}
+
 export interface ProjectItem {
+  /** Undefined on legacy items. Each installment owns its own ledger entry. */
+  payments?: ProjectPayment[];
   id: string;
   name: string;
   stage: string;
@@ -125,7 +134,7 @@ export interface ProjectItem {
   /** YYYY-MM-DD */
   date: string;
   note: string;
-  /** Linked transaction ID in main ledger when synced. */
+  /** Legacy single payment, read until the first edit. */
   linkedTransactionId?: string;
   createdAt: number;
   updatedAt: number;

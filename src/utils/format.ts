@@ -138,3 +138,7 @@ export function createId(prefix: string): string {
   }
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
+
+export function budgetPercent(ratio: number) {
+  return ratio > 0 && ratio < 0.01 ? '不足 1%' : Math.round(ratio * 100) + '%';
+}

@@ -1,6 +1,5 @@
 import {
   ChevronRight,
-  Cloud,
   Copy,
   Database,
   Download,
@@ -72,7 +71,6 @@ export function SettingsPage({
   const jsonInputRef = useRef<HTMLInputElement>(null);
   const csvInputRef = useRef<HTMLInputElement>(null);
   const [installGuideOpen, setInstallGuideOpen] = useState(false);
-  const [cloudModalOpen, setCloudModalOpen] = useState(false);
   const [shortcutModalOpen, setShortcutModalOpen] = useState(false);
   const [pwdModalOpen, setPwdModalOpen] = useState(false);
   const [oldPwd, setOldPwd] = useState('');
@@ -370,13 +368,6 @@ export function SettingsPage({
               onClick={() => setShortcutModalOpen(true)}
             />
             <MenuItem
-              icon={<Cloud size={18} className="text-sky-600" />}
-              bg="bg-sky-50"
-              title="云端同步"
-              subtitle="当前本地存储 · 已预留接口"
-              onClick={() => setCloudModalOpen(true)}
-            />
-            <MenuItem
               icon={<Sparkles size={18} className="text-amber-500" />}
               bg="bg-amber-50"
               title="载入示例账单"
@@ -526,37 +517,6 @@ export function SettingsPage({
         </div>
       </ModalSheet>
 
-      {/* Cloud Sync Reserved Modal */}
-      <ModalSheet
-        open={cloudModalOpen}
-        onClose={() => setCloudModalOpen(false)}
-        title="云端同步（预留接口）"
-      >
-        <div className="space-y-3 text-sm text-gray-700 leading-relaxed">
-          <div className="rounded-2xl bg-sky-50 text-sky-900 p-3.5 text-xs">
-            当前版本采用 <strong>Local-First（本地优先）</strong> 架构，所有账单数据仅保存在你的本机，不依赖服务器，也无需注册账号。
-          </div>
-          <p className="text-xs text-gray-600">
-            代码层面已将数据读写抽象为独立接口（<code>StorageAdapter</code> 与{' '}
-            <code>CloudSyncAdapter</code>）。当你后期希望开启多设备云同步或多人实时共享账本时，只需接入任意后端即可：
-          </p>
-          <ul className="list-disc pl-5 text-xs text-gray-600 space-y-1.5">
-            <li>
-              <strong>推荐：Supabase</strong>（有免费额度，支持邮箱/一键登录、Postgres 数据库与实时分享短链）
-            </li>
-            <li>
-              <strong>过渡方案</strong>：现在即可通过「导出 JSON 备份」存到 iPhone 的「文件 → iCloud 云盘」实现手动跨设备备份。
-            </li>
-          </ul>
-          <button
-            type="button"
-            onClick={() => setCloudModalOpen(false)}
-            className="w-full py-3 rounded-xl bg-gray-900 text-white text-sm font-semibold mt-2 cursor-pointer"
-          >
-            知道了
-          </button>
-        </div>
-      </ModalSheet>
     </div>
   );
 }

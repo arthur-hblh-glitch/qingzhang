@@ -1,9 +1,11 @@
 import { ChevronDown, ChevronUp, Link2, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLedger } from '../context/LedgerContext';
 import type { ProjectBook, ProjectItem, ProjectItemStatus } from '../types/ledger';
-import { formatMoney, getTodayString, parseYuanToCents } from '../utils/format';
+import { createId, formatMoney, getTodayString, parseYuanToCents } from '../utils/format';
 import { COMMON_UNITS, PROJECT_TEMPLATE_PRESETS } from '../utils/projects';
+import { linkedIds, readPayments, type PaymentInput } from '../utils/payments';
+import { PaymentEditor, type PaymentRow } from './PaymentEditor';
 import { ModalSheet } from './ModalSheet';
 
 interface ProjectItemModalProps {
@@ -12,6 +14,7 @@ interface ProjectItemModalProps {
   project: ProjectBook;
   editing?: ProjectItem | null;
   defaultStage?: string;
+  focusTx?: string;
 }
 
 const STATUS_OPTIONS: Array<{ key: ProjectItemStatus; label: string }> = [
@@ -26,6 +29,7 @@ export function ProjectItemModal({
   project,
   editing,
   defaultStage,
+  focusTx,
 }: ProjectItemModalProps) {
   const {
     accountsWithBalance,
@@ -61,6 +65,13 @@ export function ProjectItemModal({
   const [syncCategoryId, setSyncCategoryId] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
 
+  const [rows, setRows] = useState<PaymentRow[]>([]);
+  const saving = useRef(false);
+  const hasPayments = Boolean(editing && (editing.status !== 'pending' || linkedIds(editing).length));
+  const legacyConflict = editing && !editing.payments && editing.linkedTransactionId &&
+    transactions.some(tx => tx.id === editing.linkedTransactionId &&
+      (tx.amountCents !== (editing.status === 'paid' ? editing.amountCents : editing.paidCents) || tx.date !== editing.date));
+
   useEffect(() => {
     if (!open) return;
     const defaultCat =
@@ -88,14 +99,11 @@ export function ProjectItemModal({
       setVendor(editing.vendor ?? '');
       setDate(editing.date);
       setNote(editing.note);
-      const linkedTx = editing.linkedTransactionId
-        ? transactions.find((t) => t.id === editing.linkedTransactionId)
-        : undefined;
-      const isSynced = Boolean(editing.linkedTransactionId && linkedTx);
-      setSyncToLedger(isSynced);
-      setSyncAccountId(linkedTx?.accountId ?? defaultAcc);
-      setSyncCategoryId(linkedTx?.categoryId ?? defaultCat);
-      setMoreOpen(Boolean(editing.vendor || editing.note || isSynced));
+      setRows(readPayments(editing, transactions).map(p => ({ ...p, amount: String(p.amountCents / 100) })));
+      setSyncToLedger(false);
+      setSyncAccountId(defaultAcc);
+      setSyncCategoryId(defaultCat);
+      setMoreOpen(Boolean(editing.vendor || editing.note));
     } else {
       setName('');
       setStage(defaultStage && project.stages.includes(defaultStage) ? defaultStage : (project.stages[0] ?? '其他'));
@@ -129,7 +137,7 @@ export function ProjectItemModal({
     return Math.max(0, parseYuanToCents(totalInput));
   }, [pricingMode, qtyInput, unitPriceInput, totalInput]);
 
-  const paidCentsForDeposit = Math.min(computedTotalCents, Math.max(0, parseYuanToCents(paidInput)));
+  const paidCentsForDeposit = parseYuanToCents(paidInput);
   const remainingCentsForDeposit = Math.max(0, computedTotalCents - paidCentsForDeposit);
   const c = settings.currencySymbol;
 
@@ -144,8 +152,8 @@ export function ProjectItemModal({
       showToast(pricingMode === 'unit' ? '请填写有效的单价和数量' : '请输入大于 0 的金额', 'error');
       return;
     }
-    if (status === 'deposit' && paidCentsForDeposit <= 0) {
-      showToast('已付定金请填写已付金额', 'error');
+    if (!hasPayments && status === 'deposit' && (paidCentsForDeposit <= 0 || paidCentsForDeposit > computedTotalCents)) {
+      showToast('定金需大于零且不超过总价', 'error');
       return;
     }
 
@@ -153,30 +161,36 @@ export function ProjectItemModal({
     const hasQty = Number.isFinite(qtyNum) && qtyNum > 0;
     const upCents = pricingMode === 'unit' ? parseYuanToCents(unitPriceInput) : undefined;
 
-    await saveProjectItem(
-      project.id,
-      {
-        id: editing?.id,
-        createdAt: editing?.createdAt,
-        name: trimmedName,
-        stage: trimmedStage,
+    if (saving.current) return;
+    const payments: PaymentInput[] = hasPayments
+      ? rows.map(row => ({ ...row, amountCents: parseYuanToCents(row.amount) }))
+      : status === 'pending' ? [] : [{
+          id: createId('payment'), date,
+          amountCents: status === 'paid' ? computedTotalCents : paidCentsForDeposit,
+          accountId: syncToLedger ? syncAccountId : undefined, categoryId: syncCategoryId,
+        }];
+    const removed = editing && linkedIds(editing).filter(id =>
+      !payments.some(p => p.linkedTransactionId === id && p.accountId));
+    if (removed?.length && !window.confirm(`保存后将同时移除 ${removed.length} 笔关联的日常支出，继续吗？`)) return;
+    if (legacyConflict && !window.confirm('原日常流水与专项记录不一致。请核对下方付款记录，确认按当前金额和日期保存吗？')) return;
+    saving.current = true;
+    try {
+      await saveProjectItem(project.id, {
+        id: editing?.id, createdAt: editing?.createdAt,
+        name: trimmedName, stage: trimmedStage,
         quantity: hasQty ? qtyNum : undefined,
         unit: hasQty ? (unit.trim() || '件') : undefined,
         unitPriceCents: pricingMode === 'unit' && upCents && upCents > 0 ? upCents : undefined,
-        amountCents: computedTotalCents,
-        paidCents: status === 'deposit' ? paidCentsForDeposit : undefined,
-        status,
+        amountCents: computedTotalCents, status,
         vendor: vendor.trim() || undefined,
-        date,
-        note: note.trim(),
-        linkedTransactionId: editing?.linkedTransactionId,
-      },
-      {
-        enabled: syncToLedger && status !== 'pending',
-        accountId: syncAccountId,
-        categoryId: syncCategoryId,
-      },
-    );
+        date: payments[0]?.date ?? date, note: note.trim(),
+      }, payments);
+    } catch (error) {
+      showToast(error instanceof Error && error.name === 'Error' ? error.message : '保存失败，请重试', 'error');
+      return;
+    } finally {
+      saving.current = false;
+    }
     showToast(editing ? '已更新' : '已添加', 'success');
     onClose();
   };
@@ -184,8 +198,8 @@ export function ProjectItemModal({
   const handleDelete = async () => {
     if (!editing) return;
     let removeLinked = false;
-    if (editing.linkedTransactionId) {
-      if (!window.confirm(`确定删除「${editing.name}」及关联的日常账单吗？`)) return;
+    if (linkedIds(editing).length) {
+      if (!window.confirm(`确定删除「${editing.name}」及全部关联的日常账单吗？`)) return;
       removeLinked = true;
     } else if (!window.confirm(`确定删除「${editing.name}」吗？`)) {
       return;
@@ -199,11 +213,11 @@ export function ProjectItemModal({
     <ModalSheet
       open={open}
       onClose={onClose}
-      title={editing ? '编辑花费' : '添加花费'}
+      title={focusTx ? '编辑关联付款' : editing ? '编辑花费' : '添加花费'}
       maxHeightClass="max-h-[90dvh]"
       headerRight={
         <div className="flex items-center gap-1.5">
-          {editing && (
+          {editing && !focusTx && (
             <button
               type="button"
               onClick={() => void handleDelete()}
@@ -253,7 +267,7 @@ export function ProjectItemModal({
                 pricingMode === 'total' ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-500'
               }`}
             >
-              一口价
+              {hasPayments ? '项目总价' : '一口价'}
             </button>
             <button
               type="button"
@@ -274,6 +288,7 @@ export function ProjectItemModal({
               <input
                 type="number"
                 inputMode="decimal"
+                aria-label="项目总价"
                 value={totalInput}
                 onChange={(e) => setTotalInput(e.target.value)}
                 placeholder="0.00"
@@ -378,39 +393,46 @@ export function ProjectItemModal({
           )}
         </div>
 
-        {/* 4. Status */}
-        <div className="space-y-2">
-          <div className="grid grid-cols-3 bg-gray-100 p-1 rounded-xl">
-            {STATUS_OPTIONS.map((opt) => (
-              <button
-                key={opt.key}
-                type="button"
-                onClick={() => setStatus(opt.key)}
-                className={`py-2 text-xs font-semibold rounded-lg cursor-pointer ${
-                  status === opt.key ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-500'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-          {status === 'deposit' && (
-            <div className="flex items-center gap-2 rounded-xl bg-amber-50/80 border border-amber-200/60 px-3 py-2">
-              <span className="text-xs text-amber-800 shrink-0">已付定金</span>
-              <input
-                type="number"
-                inputMode="decimal"
-                value={paidInput}
-                onChange={(e) => setPaidInput(e.target.value)}
-                placeholder="输入元"
-                className="flex-1 min-w-0 bg-white rounded-lg border border-amber-200 px-2.5 py-1 text-sm font-semibold tabular-nums outline-none"
-              />
-              <span className="text-xs text-amber-700 shrink-0 tabular-nums">
-                余 {formatMoney(remainingCentsForDeposit, c)}
-              </span>
+        {hasPayments ? (
+          <>
+            {legacyConflict && <p className="text-xs text-amber-800">原账单与专项不一致，已带入日常流水，请核对后保存。</p>}
+            <PaymentEditor rows={rows} onChange={setRows} total={computedTotalCents}
+              categoryId={syncCategoryId} focusTx={focusTx} />
+          </>
+        ) : (
+          <div className="space-y-2">
+            <div className="grid grid-cols-3 bg-gray-100 p-1 rounded-xl">
+              {STATUS_OPTIONS.map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => setStatus(opt.key)}
+                  className={`py-2 text-xs font-semibold rounded-lg cursor-pointer ${
+                    status === opt.key ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-500'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
             </div>
-          )}
-        </div>
+            {status === 'deposit' && (
+              <div className="flex items-center gap-2 rounded-xl bg-amber-50/80 border border-amber-200/60 px-3 py-2">
+                <span className="text-xs text-amber-800 shrink-0">已付定金</span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  value={paidInput}
+                  onChange={(e) => setPaidInput(e.target.value)}
+                  placeholder="输入元"
+                  className="flex-1 min-w-0 bg-white rounded-lg border border-amber-200 px-2.5 py-1 text-sm font-semibold tabular-nums outline-none"
+                />
+                <span className="text-xs text-amber-700 shrink-0 tabular-nums">
+                  余 {formatMoney(remainingCentsForDeposit, c)}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Progressive disclosure: More options */}
         <button
@@ -419,7 +441,7 @@ export function ProjectItemModal({
           className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-gray-50 text-xs font-medium text-gray-500 active:bg-gray-100 cursor-pointer"
         >
           <span>
-            更多选项（商家 · 日期 · 备注 · 同步账单）
+            {hasPayments ? '更多选项（商家 · 备注）' : '更多选项（商家 · 日期 · 备注 · 同步账单）'}
             {(vendor || note || syncToLedger) && <span className="text-teal-600 ml-1">· 已设</span>}
           </span>
           {moreOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
@@ -457,12 +479,12 @@ export function ProjectItemModal({
                 maxLength={20}
                 className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs outline-none focus:border-teal-500 focus:bg-white"
               />
-              <input
+              {!hasPayments && <input
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value || getTodayString())}
                 className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs outline-none focus:border-teal-500 focus:bg-white"
-              />
+              />}
             </div>
 
             <input
@@ -474,7 +496,7 @@ export function ProjectItemModal({
               className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs outline-none focus:border-teal-500 focus:bg-white"
             />
 
-            <div className="rounded-2xl border border-gray-200 p-3 space-y-2.5">
+            {!hasPayments && <div className="rounded-2xl border border-gray-200 p-3 space-y-2.5">
               <label className="flex items-center justify-between gap-2 cursor-pointer">
                 <div className="flex items-center gap-2 min-w-0">
                   <Link2 size={15} className="text-teal-600 shrink-0" />
@@ -513,7 +535,7 @@ export function ProjectItemModal({
                     ))}
                   </div>
                   <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                    {expenseCategories.slice(0, 10).map((cat) => (
+                    {expenseCategories.map((cat) => (
                       <button
                         key={cat.id}
                         type="button"
@@ -530,7 +552,7 @@ export function ProjectItemModal({
                   </div>
                 </div>
               )}
-            </div>
+            </div>}
           </div>
         )}
       </div>

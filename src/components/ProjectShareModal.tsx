@@ -1,3 +1,4 @@
+import { formatMoney } from '../utils/format';
 import {
   AlertTriangle,
   Copy,
@@ -40,11 +41,11 @@ export function ProjectShareModal({
 }: ProjectShareModalProps) {
   const { settings, showToast } = useLedger();
   const [mode, setMode] = useState<ShareMode>('link');
-  const [includeDetails, setIncludeDetails] = useState(true);
-  const [hideVendor, setHideVendor] = useState(false);
-  const [hideNotes, setHideNotes] = useState(false);
+  const [includeDetails, setIncludeDetails] = useState(false);
+  const [hideVendor, setHideVendor] = useState(true);
+  const [hideNotes, setHideNotes] = useState(true);
   const [hidePending, setHidePending] = useState(false);
-  const [imageState, setImageState] = useState<{ dataUrl: string; blob: Blob } | null>(null);
+  const [image, setImage] = useState<{ dataUrl: string; blob: Blob; payload: object } | null>(null);
   const [rendering, setRendering] = useState(false);
 
   const c = settings.currencySymbol;
@@ -61,8 +62,13 @@ export function ProjectShareModal({
     [project, c, includeDetails, hideVendor, hideNotes, hidePending],
   );
 
+  const imageState = image?.payload === payload ? image : null;
   const shareUrl = useMemo(() => buildProjectShareUrl(payload), [payload]);
   const shareText = useMemo(() => {
+    if (!includeDetails) return [
+      `【${project.name}】`, `总计 ${formatMoney(payload.totalCents, c)}`,
+      `已付 ${formatMoney(payload.paidCents, c)}`, `待付 ${formatMoney(payload.pendingCents, c)}`,
+    ].join('\n');
     const filtered: ProjectBook = {
       ...project,
       items: (hidePending ? project.items.filter((i) => i.status !== 'pending') : project.items).map(
@@ -74,7 +80,7 @@ export function ProjectShareModal({
       ),
     };
     return buildProjectShareText(filtered, c);
-  }, [project, c, hidePending, hideVendor, hideNotes]);
+  }, [project, c, hidePending, hideVendor, hideNotes, includeDetails, payload]);
 
   const isUrlTooLong = shareUrl.length > MAX_PROJECT_SHARE_URL_LENGTH;
 
@@ -84,7 +90,7 @@ export function ProjectShareModal({
     setRendering(true);
     renderProjectShareCardPng(payload)
       .then((res) => {
-        if (!cancelled) setImageState(res);
+        if (!cancelled) setImage({ ...res, payload });
       })
       .catch(() => {
         if (!cancelled) showToast('生成专项账单长图失败', 'error');
@@ -123,8 +129,8 @@ export function ProjectShareModal({
           url: shareUrl,
         });
         return;
-      } catch {
-        // Cancelled
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return;
       }
     }
     await copyText(shareUrl, '专项只读分享链接');
@@ -138,8 +144,8 @@ export function ProjectShareModal({
       try {
         await navigator.share({ title: `${project.name} · 专项花费`, files: [file] });
         return;
-      } catch {
-        // Cancelled
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return;
       }
     }
     triggerFileDownload(imageState.blob, filename, 'image/png');
@@ -172,6 +178,11 @@ export function ProjectShareModal({
           })}
         </div>
 
+        <p className="rounded-xl bg-teal-50 p-3 text-xs text-teal-900 leading-relaxed">
+          {payload.stageTotals.reduce((sum, stage) => sum + stage.count, 0)} 项 · 合计 {formatMoney(payload.totalCents, c)}
+          {includeDetails ? ' · 含逐笔明细' : ' · 仅汇总'}
+          {mode === 'link' && <span className="block">拿到链接的人都能查看这份快照。</span>}
+        </p>
         <div className="rounded-2xl bg-gray-50 p-3.5 grid grid-cols-2 gap-2 text-xs text-gray-700">
           <label className="flex items-center gap-2 cursor-pointer">
             <input

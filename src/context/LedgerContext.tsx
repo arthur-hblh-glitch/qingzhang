@@ -34,11 +34,10 @@ import {
   parseSnapshotJson,
   type CsvSource,
 } from '../utils/exportImport';
-import { createId, getNowTimeString, getTodayString } from '../utils/format';
+import { findLinkedItem, linkedIds, reconcilePayments, type PaymentInput } from '../utils/payments';
+import { createId, getTodayString } from '../utils/format';
 import {
   createSampleRenovationProject,
-  formatQuantitySpec,
-  getItemPaidCents,
   isSampleProject,
 } from '../utils/projects';
 import { processDueRecurringRules } from '../utils/recurring';
@@ -76,7 +75,7 @@ interface LedgerContextValue extends LedgerData {
   saveProjectItem: (
     projectId: string,
     input: Omit<ProjectItem, 'id' | 'createdAt' | 'updatedAt'> & { id?: string; createdAt?: number },
-    syncOptions?: { enabled: boolean; accountId: string; categoryId: string },
+    payments: PaymentInput[],
   ) => Promise<void>;
   deleteProjectItem: (projectId: string, itemId: string, removeLinkedTx?: boolean) => Promise<void>;
   loadSampleProject: () => Promise<ProjectBook>;
@@ -180,6 +179,7 @@ export function LedgerProvider({
     async (
       input: Omit<Transaction, 'id' | 'createdAt' | 'updatedAt'> & { id?: string; createdAt?: number },
     ) => {
+      if (input.id && findLinkedItem(data.projects, input.id)) throw new Error('请在专项中修改付款');
       const now = Date.now();
       const tx: Transaction = {
         ...input,
@@ -198,16 +198,17 @@ export function LedgerProvider({
         };
       });
     },
-    [],
+    [adapter, data.projects],
   );
 
   const deleteTransaction = useCallback(async (id: string) => {
+    if (findLinkedItem(data.projects, id)) throw new Error('请在专项中删除付款');
     await adapter.deleteTransaction(id);
     setData((prev) => ({
       ...prev,
       transactions: prev.transactions.filter((item) => item.id !== id),
     }));
-  }, []);
+  }, [adapter, data.projects]);
 
   const saveCategory = useCallback(async (input: Omit<Category, 'id'> & { id?: string }) => {
     const cat: Category = {
@@ -222,7 +223,7 @@ export function LedgerProvider({
         : [...prev.categories, cat];
       return { ...prev, categories: next.sort((a, b) => a.sortOrder - b.sortOrder) };
     });
-  }, []);
+  }, [adapter]);
 
   const deleteCategory = useCallback(
     async (id: string): Promise<boolean> => {
@@ -240,7 +241,7 @@ export function LedgerProvider({
       }));
       return true;
     },
-    [data.categories, showToast],
+    [adapter, data.categories, showToast],
   );
 
   const saveAccount = useCallback(async (input: Omit<Account, 'id'> & { id?: string }) => {
@@ -256,7 +257,7 @@ export function LedgerProvider({
         : [...prev.accounts, acc];
       return { ...prev, accounts: next.sort((a, b) => a.sortOrder - b.sortOrder) };
     });
-  }, []);
+  }, [adapter]);
 
   const deleteAccount = useCallback(
     async (id: string): Promise<boolean> => {
@@ -276,61 +277,46 @@ export function LedgerProvider({
       }));
       return true;
     },
-    [data.accounts.length, data.transactions, showToast],
+    [adapter, data.accounts.length, data.transactions, showToast],
   );
 
   const saveTemplate = useCallback(async (input: Omit<TransactionTemplate, 'id'> & { id?: string }) => {
     const tpl: TransactionTemplate = { ...input, id: input.id ?? createId('tpl') };
-    let nextList: TransactionTemplate[] = [];
-    setData((prev) => {
-      const exists = prev.templates.some((t) => t.id === tpl.id);
-      nextList = exists
-        ? prev.templates.map((t) => (t.id === tpl.id ? tpl : t))
-        : [tpl, ...prev.templates].slice(0, 20);
-      return { ...prev, templates: nextList };
-    });
+    const exists = data.templates.some((t) => t.id === tpl.id);
+    const nextList = exists
+      ? data.templates.map((t) => (t.id === tpl.id ? tpl : t))
+      : [tpl, ...data.templates].slice(0, 20);
     await adapter.saveTemplates(nextList);
-  }, []);
+    setData(prev => ({ ...prev, templates: nextList }));
+  }, [adapter, data.templates]);
 
   const deleteTemplate = useCallback(async (id: string) => {
-    let nextList: TransactionTemplate[] = [];
-    setData((prev) => {
-      nextList = prev.templates.filter((t) => t.id !== id);
-      return { ...prev, templates: nextList };
-    });
+    const nextList = data.templates.filter((t) => t.id !== id);
     await adapter.saveTemplates(nextList);
-  }, []);
+    setData(prev => ({ ...prev, templates: nextList }));
+  }, [adapter, data.templates]);
 
   const saveRecurringRule = useCallback(async (input: Omit<RecurringRule, 'id'> & { id?: string }) => {
     const rule: RecurringRule = { ...input, id: input.id ?? createId('rec') };
-    let nextList: RecurringRule[] = [];
-    setData((prev) => {
-      const exists = prev.recurringRules.some((r) => r.id === rule.id);
-      nextList = exists
-        ? prev.recurringRules.map((r) => (r.id === rule.id ? rule : r))
-        : [...prev.recurringRules, rule];
-      return { ...prev, recurringRules: nextList };
-    });
+    const exists = data.recurringRules.some((r) => r.id === rule.id);
+    const nextList = exists
+      ? data.recurringRules.map((r) => (r.id === rule.id ? rule : r))
+      : [...data.recurringRules, rule];
     await adapter.saveRecurringRules(nextList);
-  }, []);
+    setData(prev => ({ ...prev, recurringRules: nextList }));
+  }, [adapter, data.recurringRules]);
 
   const deleteRecurringRule = useCallback(async (id: string) => {
-    let nextList: RecurringRule[] = [];
-    setData((prev) => {
-      nextList = prev.recurringRules.filter((r) => r.id !== id);
-      return { ...prev, recurringRules: nextList };
-    });
+    const nextList = data.recurringRules.filter((r) => r.id !== id);
     await adapter.saveRecurringRules(nextList);
-  }, []);
+    setData(prev => ({ ...prev, recurringRules: nextList }));
+  }, [adapter, data.recurringRules]);
 
   const toggleRecurringRule = useCallback(async (id: string) => {
-    let nextList: RecurringRule[] = [];
-    setData((prev) => {
-      nextList = prev.recurringRules.map((r) => (r.id === id ? { ...r, enabled: !r.enabled } : r));
-      return { ...prev, recurringRules: nextList };
-    });
+    const nextList = data.recurringRules.map((r) => (r.id === id ? { ...r, enabled: !r.enabled } : r));
     await adapter.saveRecurringRules(nextList);
-  }, []);
+    setData(prev => ({ ...prev, recurringRules: nextList }));
+  }, [adapter, data.recurringRules]);
 
   const saveProject = useCallback(
     async (
@@ -354,7 +340,7 @@ export function LedgerProvider({
       setData((prev) => ({ ...prev, projects: nextList }));
       return saved;
     },
-    [data.projects],
+    [adapter, data.projects],
   );
 
   const deleteProject = useCallback(
@@ -363,69 +349,21 @@ export function LedgerProvider({
       await adapter.saveProjects(nextList);
       setData((prev) => ({ ...prev, projects: nextList }));
     },
-    [data.projects],
+    [adapter, data.projects],
   );
 
   const saveProjectItem = useCallback(
     async (
       projectId: string,
       input: Omit<ProjectItem, 'id' | 'createdAt' | 'updatedAt'> & { id?: string; createdAt?: number },
-      syncOptions?: { enabled: boolean; accountId: string; categoryId: string },
+      payments: PaymentInput[],
     ) => {
       const now = Date.now();
       const project = data.projects.find((p) => p.id === projectId);
-      if (!project) return;
-
-      const existingItem = input.id ? project.items.find((i) => i.id === input.id) : undefined;
-      let linkedTransactionId = input.linkedTransactionId ?? existingItem?.linkedTransactionId;
-      const syncPaidCents = getItemPaidCents(input as ProjectItem);
-
-      if (syncOptions) {
-        if (syncOptions.enabled && syncPaidCents > 0 && syncOptions.accountId) {
-          const spec = formatQuantitySpec(input as ProjectItem, data.settings.currencySymbol);
-          const noteParts = [`[${project.name}] ${input.name}`, spec, input.vendor, input.note].filter(Boolean);
-          const txId = linkedTransactionId ?? createId('tx');
-          const tx: Transaction = {
-            id: txId,
-            type: 'expense',
-            amountCents: syncPaidCents,
-            categoryId: syncOptions.categoryId || 'cat-home',
-            accountId: syncOptions.accountId,
-            date: input.date,
-            time: getNowTimeString(),
-            note: noteParts.join(' · ').slice(0, 80),
-            createdAt: now,
-            updatedAt: now,
-          };
-          await adapter.saveTransaction(tx);
-          linkedTransactionId = txId;
-          setData((prev) => {
-            const exists = prev.transactions.some((t) => t.id === txId);
-            return {
-              ...prev,
-              transactions: exists
-                ? prev.transactions.map((t) => (t.id === txId ? { ...tx, createdAt: t.createdAt, time: t.time } : t))
-                : [tx, ...prev.transactions],
-            };
-          });
-        } else if (!syncOptions.enabled && linkedTransactionId) {
-          const toRemove = linkedTransactionId;
-          linkedTransactionId = undefined;
-          await adapter.deleteTransaction(toRemove);
-          setData((prev) => ({
-            ...prev,
-            transactions: prev.transactions.filter((t) => t.id !== toRemove),
-          }));
-        }
-      }
-
-      const item: ProjectItem = {
-        ...input,
-        id: input.id ?? createId('pi'),
-        linkedTransactionId,
-        createdAt: input.createdAt ?? existingItem?.createdAt ?? now,
-        updatedAt: now,
-      };
+      if (!project) throw new Error('找不到专项账本');
+      const { item, upserts, deletes } = reconcilePayments(project, {
+        ...input, id: input.id ?? createId('pi'), createdAt: input.createdAt ?? now, updatedAt: now,
+      }, payments, data.transactions);
 
       const nextStages = project.stages.includes(item.stage)
         ? project.stages
@@ -442,35 +380,33 @@ export function LedgerProvider({
         };
       });
 
-      await adapter.saveProjects(nextList);
-      setData((prev) => ({ ...prev, projects: nextList }));
+      await adapter.commitProjectPayments(nextList, upserts, deletes);
+      const changed = new Set([...deletes, ...upserts.map(t => t.id)]);
+      setData(prev => ({
+        ...prev, projects: nextList,
+        transactions: [...upserts, ...prev.transactions.filter(t => !changed.has(t.id))],
+      }));
     },
-    [data.projects, data.settings.currencySymbol],
+    [adapter, data.projects, data.transactions],
   );
 
   const deleteProjectItem = useCallback(
     async (projectId: string, itemId: string, removeLinkedTx = false) => {
-      const project = data.projects.find((p) => p.id === projectId);
-      const target = project?.items.find((i) => i.id === itemId);
-      if (removeLinkedTx && target?.linkedTransactionId) {
-        await adapter.deleteTransaction(target.linkedTransactionId);
-      }
+      const project = data.projects.find(p => p.id === projectId);
+      const target = project?.items.find(i => i.id === itemId);
+      const deletes = removeLinkedTx && target ? linkedIds(target) : [];
       const nextList = data.projects.map((p) =>
         p.id === projectId
           ? { ...p, items: p.items.filter((i) => i.id !== itemId), updatedAt: Date.now() }
           : p,
       );
-      await adapter.saveProjects(nextList);
-      setData((prev) => ({
-        ...prev,
-        projects: nextList,
-        transactions:
-          removeLinkedTx && target?.linkedTransactionId
-            ? prev.transactions.filter((t) => t.id !== target.linkedTransactionId)
-            : prev.transactions,
+      await adapter.commitProjectPayments(nextList, [], deletes);
+      setData(prev => ({
+        ...prev, projects: nextList,
+        transactions: prev.transactions.filter(t => !deletes.includes(t.id)),
       }));
     },
-    [data.projects],
+    [adapter, data.projects],
   );
 
   const loadSampleProject = useCallback(async (): Promise<ProjectBook> => {
@@ -480,30 +416,21 @@ export function LedgerProvider({
     setData((prev) => ({ ...prev, projects: nextList }));
     showToast('已创建装修花费示例账本', 'success');
     return sample;
-  }, [data.projects, showToast]);
+  }, [adapter, data.projects, showToast]);
 
   const updateBudget = useCallback(async (budget: BudgetSettings) => {
     await adapter.saveBudget(budget);
     setData((prev) => ({ ...prev, budget }));
-  }, []);
+  }, [adapter]);
 
   const updateSettings = useCallback(async (patch: Partial<AppSettings>) => {
-    let updated: AppSettings | null = null;
-    setData((prev) => {
-      updated = {
-        ...prev.settings,
-        ...patch,
-        cloudSync: {
-          ...prev.settings.cloudSync,
-          ...(patch.cloudSync ?? {}),
-        },
-      };
-      return { ...prev, settings: updated };
-    });
-    if (updated) {
-      await adapter.saveSettings(updated);
-    }
-  }, []);
+    const updated = {
+      ...data.settings, ...patch,
+      cloudSync: { ...data.settings.cloudSync, ...patch.cloudSync },
+    };
+    await adapter.saveSettings(updated);
+    setData(prev => ({ ...prev, settings: updated }));
+  }, [adapter, data.settings]);
 
   const toggleHideAmounts = useCallback(async () => {
     await updateSettings({ hideAmounts: !data.settings.hideAmounts });
@@ -528,7 +455,7 @@ export function LedgerProvider({
     await adapter.replaceAll(next);
     setData(next);
     return { count: next.transactions.length };
-  }, []);
+  }, [adapter]);
 
   const importCsvData = useCallback(
     async (input: string | ArrayBuffer) => {
@@ -563,7 +490,7 @@ export function LedgerProvider({
         duplicates: result.duplicates,
       };
     },
-    [data.accounts, data.categories, data.transactions],
+    [adapter, data.accounts, data.categories, data.transactions],
   );
 
   const sampleTxCount = useMemo(
@@ -635,7 +562,7 @@ export function LedgerProvider({
     await adapter.replaceAll(fresh);
     setData(fresh);
     showToast('已清空并恢复默认设置', 'success');
-  }, [showToast]);
+  }, [adapter, showToast]);
 
   const value = useMemo<LedgerContextValue>(
     () => ({

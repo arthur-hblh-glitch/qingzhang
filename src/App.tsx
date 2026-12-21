@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { ProjectItemModal } from './components/ProjectItemModal';
+import { findLinkedItem } from './utils/payments';
 import { BottomNav } from './components/BottomNav';
 import { CategoryManagerModal } from './components/CategoryManagerModal';
 import { RecordSheet } from './components/RecordSheet';
@@ -37,7 +39,7 @@ function AuthenticatedApp({
   onPreviewSharedLedger,
   onPreviewSharedProject,
 }: AuthenticatedAppProps) {
-  const { loading, toast } = useLedger();
+  const { loading, toast, projects, settings } = useLedger();
   const [activeTab, setActiveTab] = useState<TabKey>('ledger');
   const [month, setMonth] = useState<string>(getCurrentMonth());
 
@@ -46,7 +48,15 @@ function AuthenticatedApp({
   const [recordInitialType, setRecordInitialType] = useState<TransactionType>('expense');
   const [recordInitialAccount, setRecordInitialAccount] = useState<string | undefined>(undefined);
   const [recordPrefill, setRecordPrefill] = useState<QuickAddPrefill | null>(null);
-  const [shareOpen, setShareOpen] = useState(false);
+  const [shareScope, setShareScope] = useState<Transaction[] | null>();
+  const [linkedTx, setLinkedTx] = useState<string | null>(null);
+  const linked = linkedTx ? findLinkedItem(projects, linkedTx) : undefined;
+  const projectActions = useRef<{ add: () => void }>(null);
+  const [initialDate, setInitialDate] = useState<string>();
+  const share = (scope: Transaction[] | null = null) => {
+    if (settings.hideAmounts && !window.confirm('分享内容会显示真实金额，继续预览吗？')) return;
+    setShareScope(scope);
+  };
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const [recurringModalOpen, setRecurringModalOpen] = useState(false);
   const [budgetModalOpen, setBudgetModalOpen] = useState(false);
@@ -60,7 +70,8 @@ function AuthenticatedApp({
     }
   }, [loading, initialQuickAdd, onConsumeQuickAdd]);
 
-  const openNewRecord = (type: TransactionType = 'expense', accountId?: string) => {
+  const openNewRecord = (type: TransactionType = 'expense', accountId?: string, date?: string) => {
+    setInitialDate(date ?? (activeTab === 'ledger' && month !== getCurrentMonth() ? month + '-01' : undefined));
     setEditingTx(null);
     setRecordPrefill(null);
     setRecordInitialType(type);
@@ -69,6 +80,10 @@ function AuthenticatedApp({
   };
 
   const openEditRecord = (tx: Transaction) => {
+    if (findLinkedItem(projects, tx.id)) {
+      setLinkedTx(tx.id);
+      return;
+    }
     setEditingTx(tx);
     setRecordOpen(true);
   };
@@ -90,9 +105,9 @@ function AuthenticatedApp({
         <LedgerPage
           month={month}
           onMonthChange={setMonth}
-          onAdd={() => openNewRecord('expense')}
+          onAdd={date => openNewRecord('expense', undefined, date)}
           onEdit={openEditRecord}
-          onShare={() => setShareOpen(true)}
+          onShare={share}
           onOpenBudget={() => {
             setActiveTab('assets');
             setBudgetModalOpen(true);
@@ -102,6 +117,7 @@ function AuthenticatedApp({
       )}
       {activeTab === 'projects' && (
         <ProjectsPage
+          actions={projectActions}
           onSwitchToLedger={() => setActiveTab('ledger')}
           onPreviewSharedProject={onPreviewSharedProject}
         />
@@ -111,7 +127,7 @@ function AuthenticatedApp({
           month={month}
           onMonthChange={setMonth}
           onEdit={openEditRecord}
-          onShare={() => setShareOpen(true)}
+          onShare={() => share()}
         />
       )}
       {activeTab === 'assets' && (
@@ -129,16 +145,20 @@ function AuthenticatedApp({
           onOpenCategories={() => setCategoryModalOpen(true)}
           onOpenRecurring={() => setRecurringModalOpen(true)}
           onOpenProjects={() => setActiveTab('projects')}
-          onOpenShare={() => setShareOpen(true)}
+          onOpenShare={() => share()}
         />
       )}
 
       <BottomNav
         activeTab={activeTab}
         onSelect={setActiveTab}
-        onAdd={() => openNewRecord('expense')}
+        onAdd={() => activeTab === 'projects' ? projectActions.current?.add() : openNewRecord('expense')}
       />
 
+      {linked && (
+        <ProjectItemModal open project={linked.project} editing={linked.item}
+          focusTx={linkedTx ?? undefined} onClose={() => setLinkedTx(null)} />
+      )}
       <RecordSheet
         open={recordOpen}
         onClose={() => {
@@ -146,18 +166,22 @@ function AuthenticatedApp({
           setRecordPrefill(null);
         }}
         editingTx={editingTx}
+        initialDate={recordPrefill ? undefined : initialDate}
         initialType={recordInitialType}
         initialAccountId={recordInitialAccount}
         prefill={recordPrefill}
         onManageCategories={() => setCategoryModalOpen(true)}
       />
 
-      <ShareModal
-        open={shareOpen}
-        onClose={() => setShareOpen(false)}
-        month={month}
-        onPreviewShared={onPreviewSharedLedger}
-      />
+      {shareScope !== undefined && (
+        <ShareModal
+          open
+          filtered={shareScope}
+          onClose={() => setShareScope(undefined)}
+          month={month}
+          onPreviewShared={onPreviewSharedLedger}
+        />
+      )}
 
       <CategoryManagerModal
         open={categoryModalOpen}

@@ -17,6 +17,7 @@ interface RecordSheetProps {
   editingTx?: Transaction | null;
   initialType?: TransactionType;
   initialAccountId?: string;
+  initialDate?: string;
   prefill?: QuickAddPrefill | null;
   onManageCategories?: () => void;
 }
@@ -33,6 +34,7 @@ export function RecordSheet({
   editingTx,
   initialType = 'expense',
   initialAccountId,
+  initialDate,
   prefill,
   onManageCategories,
 }: RecordSheetProps) {
@@ -92,11 +94,11 @@ export function RecordSheet({
         );
         if (matchedCat) setCategoryId(matchedCat.id);
       }
-      setDate(getTodayString());
+      setDate(initialDate ?? getTodayString());
       setTime(getNowTimeString());
       setNote(prefill?.note ?? '');
     }
-  }, [open, editingTx, initialType, initialAccountId, prefill, accountsWithBalance, categories]);
+  }, [open, editingTx, initialType, initialAccountId, initialDate, prefill, accountsWithBalance, categories]);
 
   useEffect(() => {
     if (!open || type === 'transfer') return;
@@ -265,9 +267,9 @@ export function RecordSheet({
         ) : null
       }
     >
-      <div className="flex flex-col h-full">
+      <div className="record-body flex flex-col">
         {/* Segmented control + Amount row */}
-        <div className="px-4 pt-3 pb-2.5 border-b border-gray-100 space-y-2.5">
+        <div className="shrink-0 px-4 pt-3 pb-2.5 border-b border-gray-100 space-y-2.5">
           <div className="grid grid-cols-3 bg-gray-100 p-1 rounded-xl">
             {TYPE_TABS.map((t) => (
               <button
@@ -312,8 +314,7 @@ export function RecordSheet({
               >
                 <span>{tpl.name}</span>
                 <span className="tabular-nums opacity-70">
-                  {settings.currencySymbol}
-                  {(tpl.amountCents / 100).toString()}
+                  {formatMoney(tpl.amountCents, settings.currencySymbol, false, settings.hideAmounts)}
                 </span>
               </button>
             ))}
@@ -321,7 +322,7 @@ export function RecordSheet({
         )}
 
         {/* Category grid (4 spacious columns) OR Visual transfer account selector */}
-        <div className="px-3.5 py-3 flex-1 min-h-[156px] max-h-[220px] overflow-y-auto">
+        <div className="record-categories px-3.5 py-3 min-h-0 overflow-y-auto">
           {type === 'transfer' ? (
             <div className="space-y-3 py-1">
               <div className="space-y-1.5">
@@ -453,7 +454,7 @@ export function RecordSheet({
           <div className="flex items-center gap-2">
             <label className="shrink-0 relative inline-flex items-center gap-1 rounded-full bg-white border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-700 cursor-pointer">
               <Calendar size={13} className="text-gray-400" />
-              <span>{date === todayStr ? '今天' : date.slice(5)}</span>
+              <span>{date === todayStr ? '今天' : date.slice(0, 4) === todayStr.slice(0, 4) ? date.slice(5) : date}</span>
               <input
                 type="date"
                 value={date}

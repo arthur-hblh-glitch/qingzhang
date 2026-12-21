@@ -230,7 +230,7 @@ export function StatsPage({ month, onMonthChange, onEdit, onShare }: StatsPagePr
                   key={pt.day}
                   type="button"
                   onClick={() => setSelectedDay(isSelected ? null : pt.day)}
-                  aria-label={`${pt.day}日 ${formatMoney(pt.amountCents, c)}`}
+                  aria-label={`${pt.day}日 ${formatMoney(pt.amountCents, c, false, hidden)}`}
                   className="flex-1 h-full flex flex-col justify-end items-center group cursor-pointer"
                 >
                   <div
@@ -312,7 +312,7 @@ export function StatsPage({ month, onMonthChange, onEdit, onShare }: StatsPagePr
       <ModalSheet
         open={drillCat !== null}
         onClose={() => setDrillCat(null)}
-        title={drillCat ? `${drillCat.name} · ${formatMoney(drillCat.amountCents, c)}` : ''}
+        title={drillCat ? `${drillCat.name} · ${formatMoney(drillCat.amountCents, c, false, hidden)}` : ''}
         noPadding
       >
         <div className="divide-y divide-gray-100">
@@ -324,6 +324,7 @@ export function StatsPage({ month, onMonthChange, onEdit, onShare }: StatsPagePr
               account={accountMap.get(tx.accountId)}
               toAccount={tx.toAccountId ? accountMap.get(tx.toAccountId) : undefined}
               currency={c}
+              hideAmounts={hidden}
               onClick={() => {
                 setDrillCat(null);
                 onEdit(tx);

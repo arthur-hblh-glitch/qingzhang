@@ -134,3 +134,21 @@
 .animate-toast-pop {
   animation: toast-pop 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
+
+/* Keep the keypad and amount in view. Only categories need to scroll. */
+.record-body {
+  max-height: calc(94dvh - 74px - max(var(--safe-bottom), 6px));
+}
+.record-categories {
+  max-height: 220px;
+  overscroll-behavior: contain;
+}
+@media (max-height: 740px) {
+  .record-body > :first-child { padding-block: 6px; gap: 4px; }
+  .record-body > :last-child { padding-block: 6px; gap: 4px; }
+  .record-body > :last-child button { height: 44px; }
+  .record-categories { padding-block: 6px; }
+}
+@media (max-height: 560px) {
+  .record-body { max-height: none; }
+}

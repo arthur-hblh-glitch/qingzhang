@@ -52,7 +52,7 @@ export function BottomNav({ activeTab, onSelect, onAdd }: BottomNavProps) {
           <button
             type="button"
             onClick={onAdd}
-            aria-label="记一笔"
+            aria-label={activeTab === 'projects' ? '新建专项或添加花费' : '记一笔'}
             className="w-13 h-13 rounded-full hero-gradient text-white shadow-lg shadow-teal-700/30 flex items-center justify-center active:scale-92 transition-transform cursor-pointer ring-4 ring-white"
           >
             <Plus size={28} strokeWidth={2.5} />

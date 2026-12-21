@@ -23,14 +23,14 @@ import {
   filterTransactionsByMonth,
   groupTransactionsByDate,
 } from '../utils/calculations';
-import { formatDayHeading, formatMoney } from '../utils/format';
+import { budgetPercent, formatDayHeading, formatMoney } from '../utils/format';
 
 interface LedgerPageProps {
   month: string;
   onMonthChange: (next: string) => void;
-  onAdd: () => void;
+  onAdd: (date?: string) => void;
   onEdit: (tx: Transaction) => void;
-  onShare: () => void;
+  onShare: (scope: Transaction[] | null) => void;
   onOpenBudget: () => void;
   onOpenProjects: () => void;
 }
@@ -141,7 +141,7 @@ export function LedgerPage({
             </button>
             <button
               type="button"
-              onClick={onShare}
+              onClick={() => onShare(hasFilters ? filteredTxs : null)}
               aria-label="分享账单"
               className="w-8.5 h-8.5 rounded-full bg-white/16 text-white flex items-center justify-center active:bg-white/25 cursor-pointer"
             >
@@ -195,7 +195,10 @@ export function LedgerPage({
                 </span>
               </span>
               <span className="tabular-nums text-white/85 font-medium">
-                {Math.round(budgetProgress.ratio * 100)}%
+                {budgetProgress.daysLeft > 0 && budgetProgress.remainingCents > 0 && !hidden && (
+                  <span className="mr-2">日均可用 {formatMoney(budgetProgress.dailyAllowanceCents, c)}</span>
+                )}
+                {budgetPercent(budgetProgress.ratio)}
               </span>
             </div>
             <div className="h-1.5 rounded-full bg-white/20 mt-2 overflow-hidden">
@@ -391,7 +394,7 @@ export function LedgerPage({
                 <>
                   <button
                     type="button"
-                    onClick={onAdd}
+                    onClick={() => onAdd(selectedDate?.startsWith(month + '-') ? selectedDate : undefined)}
                     className="w-full py-3 rounded-full hero-gradient text-white text-sm font-semibold shadow-sm active:opacity-90 cursor-pointer"
                   >
                     记一笔

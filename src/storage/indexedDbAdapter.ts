@@ -199,6 +199,18 @@ export class IndexedDBAdapter implements StorageAdapter {
     await db.put('meta', projects, META_PROJECTS);
   }
 
+  async commitProjectPayments(projects: ProjectBook[], upserts: Transaction[], deletes: string[]) {
+    const db = await this.getDb();
+    const tx = db.transaction(['transactions', 'meta'], 'readwrite');
+    const ledger = tx.objectStore('transactions');
+    await Promise.all([
+      tx.objectStore('meta').put(projects, META_PROJECTS),
+      ...upserts.map(entry => ledger.put(entry)),
+      ...deletes.map(id => ledger.delete(id)),
+      tx.done,
+    ]);
+  }
+
   async saveBudget(budget: BudgetSettings): Promise<void> {
     const db = await this.getDb();
     await db.put('meta', budget, META_BUDGET);
